@@ -23,7 +23,7 @@ function ubicar(a, pista) {
 function paso(a, c, pista) {
   const cs = Math.cos(a.th), sn = Math.sin(a.th); let vf = a.vx * cs + a.vz * sn, vl = -a.vx * sn + a.vz * cs;
   const tierra = pista.sup[a.i], fuera = Math.abs(a.off) > pista.hw + (pista.circuito ? 1.3 : .3);
-  let mu = fuera ? .62 : tierra ? .8 : 1.12, roce = fuera ? 1.5 : tierra ? .45 : .2;
+  const T = a.tipo || AUTOS[0]; let mu = fuera ? .62 * T.campo : tierra ? .8 * T.campo : 1.12, roce = fuera ? 1.5 / T.campo : tierra ? .45 : .2;
   a.guadal = false; let res = null; for (const g of pista.guadales) if (a.i >= g.i0 && a.i <= g.i1 && a.off * g.lado > -.2) { if (g.mu) { res = g; mu = Math.min(mu, g.mu); } else { a.guadal = true; mu = .5; roce = 3.4 + Math.abs(vf) * .06; } }
   // al pisar algo resbaloso la cola se va para un costado y la dirección responde tarde
   if (res && !a.enAire && a.res !== res) a.r += -res.lado * .75 * Math.min(1, Math.abs(vf) / 26); a.res = res;
@@ -32,13 +32,13 @@ function paso(a, c, pista) {
   const av = Math.abs(vf);
   if (!a.enAire) {
     let ac = 0;
-    if (c.gas > 0) ac += c.gas * Math.min((c.fuerza || 1) * 195 / Math.max(av, 4), mu * G * .66);
-    if (c.freno > 0) { if (vf > .6) ac -= c.freno * mu * G * .92; else ac -= c.freno * 4.2 * (vf > -9 ? 1 : 0); }
+    if (c.gas > 0) ac += c.gas * Math.min((c.fuerza || 1) * T.pot * (c.rebufo ? 1.05 : 1) * 195 / Math.max(av, 4), mu * G * .66);
+    if (c.freno > 0) { if (vf > .6) ac -= c.freno * mu * G * .92 * T.frena; else ac -= c.freno * 4.2 * (vf > -9 ? 1 : 0); }
     if (c.mano && av > .5) ac -= Math.sign(vf) * mu * G * .38;
-    ac -= vf * av * .00165 + Math.sign(vf) * Math.min(roce, av * 4);
+    ac -= vf * av * .00165 * (c.rebufo ? .55 : 1) + Math.sign(vf) * Math.min(roce, av * 4);
     const e = 1.2, pend = (pista.altura(a.x + cs * e, a.z + sn * e) - pista.altura(a.x - cs * e, a.z - sn * e)) / (2 * e); ac -= G * pend * .8; a.pend = pend;
     vf += ac * DT;
-    const d = a.giro * .62 / (1 + Math.pow(av / 15, 1.55)), rMax = mu * G * (c.mano ? 1.9 : 1.2) / Math.max(av, 3.5);
+    const d = a.giro * .62 * T.dobla / (1 + Math.pow(av / 15, 1.55)), rMax = mu * G * (c.mano ? 1.9 : 1.2) / Math.max(av, 3.5);
     const rq = lim(vf * Math.tan(d) / L * (c.mano ? 1.9 : 1), -rMax, rMax);
     a.r += (rq - a.r) * (1 - Math.exp(-DT * (res ? 2.2 : tierra || fuera ? 6.5 : 10)));
     const agarre = mu * G * (c.mano ? .42 : 1), dv = lim(vl * 11 * DT, -agarre * DT, agarre * DT); vl -= dv;
@@ -87,6 +87,23 @@ function lineaIdeal(pista) {
   for (let q = 0; q < 2; q++) for (let i = n - 1; i >= 0; i--) { if (!pista.cerrado && i === n - 1) continue; const s = en(i + 1), f = (pista.sup[i] ? .8 : 1.12) * G * .6; v[i] = Math.min(v[i], Math.sqrt(v[s] * v[s] + 2 * f * 3)); }
   return { o, v };
 }
+/* Tres autos: la cupé corre más, el compacto dobla y frena mejor, la camioneta se agarra en la tierra */
+const AUTOS = [
+  { id: 'cupe', nombre: 'Cupé', pot: 1, dobla: 1, frena: 1, campo: 1, talle: 1, alto: 1, nota: 'La más veloz en las rectas' },
+  { id: 'compacto', nombre: 'Compacto', pot: .9, dobla: 1.15, frena: 1.12, campo: 1, talle: .9, alto: 1, nota: 'Dobla y frena mejor, corre menos' },
+  { id: 'camioneta', nombre: 'Camioneta', pot: .95, dobla: .94, frena: .95, campo: 1.17, talle: 1.07, alto: 1.1, nota: 'Se agarra en la tierra y en la banquina' },
+];
+// Tiempo que tarda un piloto parejo en recorrer el tramo (una vuelta si es cerrado); coincide con el piloto automático con un 2 % de error
+function tiempoRef(pista, ideal) {
+  const meta = pista.cerrado ? pista.largo : (pista.n - 14) * 3, i0 = pista.cerrado ? 0 : 4; let v = 0, s = 0;
+  for (let i = 0; i < Math.round(meta / 3); i++) { const j = pista.en(i0 + i), ac = Math.min(195 / Math.max(v, 4), (pista.sup[j] ? .8 : 1.12) * G * .66) - v * v * .00165; v = Math.min(ideal.v[j], Math.sqrt(v * v + 2 * ac * 3)); s += 3 / Math.max(v, 1); }
+  return s;
+}
+// Ayuda de frenado: suelta el acelerador y frena sola si se llega pasado a la curva
+function ayudar(a, c, pista, ideal) {
+  const va = Math.max(a.vf, 0); let v = 60; for (let k = 0; k < 5; k++) v = Math.min(v, ideal.v[pista.en(a.i + k)]); v *= .93;
+  if (va > v + 1) { c.gas = 0; c.freno = Math.max(c.freno, lim((va - v) * .22, 0, 1)); } return c;
+}
 function piloto(a, pista, ideal, nivel, autos) {
   const va = Math.max(a.vf, 0), ad = 2 + Math.round((3.2 + va * .33) / 3), i = pista.en(a.i + ad), p = pista.eje[i], t = pista.tan[i];
   let off = ideal.o[i] + (a.desvio || 0);
@@ -96,5 +113,5 @@ function piloto(a, pista, ideal, nivel, autos) {
   let v = 60; for (let k = 0; k < 4; k++) v = Math.min(v, ideal.v[pista.en(a.i + k)]); v *= nivel;
   return { giro: lim(err * (2.1 + va * .07) - a.r * .08, -1, 1), gas: va < v ? lim((v - va) * .5, .1, 1) : 0, freno: va > v + .8 ? lim((va - v) * .22, 0, 1) : 0, mano: false, fuerza: nivel > 1 ? 1 : .8 + nivel * .2 };
 }
-window.Manejo = { DT, nuevoAuto, ubicar, paso, chocar, lineaIdeal, piloto, lim };
+window.Manejo = { AUTOS, tiempoRef, ayudar, DT, nuevoAuto, ubicar, paso, chocar, lineaIdeal, piloto, lim };
 })();

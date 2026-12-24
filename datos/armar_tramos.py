@@ -22,7 +22,10 @@ CACHE = Path(sys.argv[1])
 SALIDA = Path(__file__).resolve().parent.parent / "tramos.js"
 AGENTE = {"User-Agent": "rally-map-client/1.0"}
 
-ZONAS = {"srtoay": "-36.74,-64.46,-36.56,-64.20", "pico": "-35.76,-63.86,-35.58,-63.66", "acha": "-37.47,-64.72,-37.30,-64.50"}
+ZONAS = {"srtoay": "-36.74,-64.46,-36.56,-64.20", "pico": "-35.76,-63.86,-35.58,-63.66", "acha": "-37.47,-64.72,-37.30,-64.50",
+         "castex": "-35.990,-64.390,-35.840,-64.200", "realico": "-35.112,-64.340,-34.962,-64.150", "mayo": "-37.845,-67.812,-37.695,-67.622",
+         "macachin": "-37.212,-63.762,-37.062,-63.572", "victorica": "-36.290,-65.532,-36.140,-65.342", "alvear": "-35.309,-63.687,-35.159,-63.497"}
+MONTE = {"srtoay", "acha", "victorica", "mayo"}  # zonas con caldenal o monte, el resto es llanura sembrada
 VIAS = "trunk|trunk_link|primary|primary_link|secondary|tertiary|unclassified|residential|track|living_street|raceway"
 TIERRA = {"dirt", "unpaved", "compacted", "sand", "ground", "gravel", "earth"}
 
@@ -58,6 +61,39 @@ TRAMOS = [
          vias=[261477881, 1536357670, 1536357671, 1536357672], largada=(-36.73044, -64.35000), hacia=(-36.7250, -64.3470)),
     dict(id="ac-circuito", zona="acha", loc="General Acha", nombre="Circuito junto a la ruta 152", tipo="circuito", vueltas=3,
          vias=[454769829], largada=(-37.36372, -64.54797), hacia=(-37.3630, -64.5450)),
+    # Localidades sumadas después: bajan en zonas chicas, de unos 16 km de lado
+    dict(id="ec-calles", zona="castex", loc="Eduardo Castex", nombre="Plaza, avenida de acceso y bulevar", tipo="calles", vueltas=1,
+         paso=[(-35.91729, -64.29898), (-35.91418, -64.29065), (-35.91031, -64.28051), (-35.90869, -64.27562), (-35.9106, -64.2737), (-35.9128, -64.27363), (-35.91465, -64.2787), (-35.91817, -64.28848), (-35.92183, -64.29826), (-35.91787, -64.30054)]),
+    dict(id="ec-travesia", zona="castex", loc="Eduardo Castex", nombre="Caminos vecinales del sudoeste", tipo="travesia",
+         paso=[(-35.936, -64.33574), (-35.9455, -64.33574), (-35.9455, -64.31994), (-35.9715, -64.31994), (-35.9716, -64.30413)]),
+    dict(id="ec-circuito", zona="castex", loc="Eduardo Castex", nombre="Circuito del norte de la planta urbana", tipo="circuito", vueltas=5,
+         vias=[587356038], largada=(-35.90890, -64.28746), hacia=(-35.90977, -64.28702)),
+    dict(id="re-calles", zona="realico", loc="Realicó", nombre="Vuelta larga al centro, con cruce de vías", tipo="calles", vueltas=1,
+         paso=[(-35.03905, -64.25353), (-35.03333, -64.25442), (-35.03201, -64.24393), (-35.03612, -64.24321), (-35.03577, -64.24059), (-35.03929, -64.23998), (-35.04272, -64.23945), (-35.0441, -64.25252), (-35.04075, -64.25324)]),
+    dict(id="re-travesia", zona="realico", loc="Realicó", nombre="Caminos comunales del norte y el este", tipo="travesia",
+         paso=[(-35.01735, -64.25152), (-35.02415, -64.22727), (-35.03759, -64.22727), (-35.05167, -64.22734)]),
+    dict(id="vm-calles", zona="mayo", loc="25 de Mayo", nombre="Vuelta por las avenidas", tipo="calles", vueltas=1,
+         paso=[(-37.77411, -67.72257), (-37.77226, -67.72479), (-37.76692, -67.72583), (-37.76619, -67.71886), (-37.76589, -67.71514), (-37.76839, -67.71322), (-37.77205, -67.71051), (-37.77469, -67.70772), (-37.77733, -67.70661), (-37.77821, -67.70958), (-37.77997, -67.71384), (-37.77763, -67.71514), (-37.77528, -67.71655), (-37.77683, -67.71997)]),
+    dict(id="vm-travesia", zona="mayo", loc="25 de Mayo", nombre="Camino sinuoso del noroeste", tipo="travesia",
+         paso=[(-37.7345, -67.75685), (-37.744, -67.75305), (-37.755, -67.74673), (-37.766, -67.73851)]),
+    dict(id="vm-circuito", zona="mayo", loc="25 de Mayo", nombre="Circuito junto a la ruta 151", tipo="circuito", vueltas=5,
+         vias=[888506768], largada=(-37.84067, -67.78992), hacia=(-37.84115, -67.78993)),
+    dict(id="ma-calles", zona="macachin", loc="Macachín", nombre="Centro y avenida Circunvalación", tipo="calles", vueltas=1,
+         paso=[(-37.13254, -63.66921), (-37.13254, -63.6723), (-37.1414, -63.6723), (-37.1414, -63.66119), (-37.1414, -63.6557), (-37.13254, -63.6557), (-37.13254, -63.66119)]),
+    dict(id="ma-travesia", zona="macachin", loc="Macachín", nombre="Camino del oeste, junto a las lagunas", tipo="travesia",
+         paso=[(-37.12497, -63.67749), (-37.1502, -63.67749), (-37.1502, -63.6613), (-37.14228, -63.6613)]),
+    dict(id="ma-circuito", zona="macachin", loc="Macachín", nombre="Circuito del norte", tipo="circuito", vueltas=6,
+         vias=[584918517], largada=(-37.12904, -63.66261), hacia=(-37.12976, -63.66268)),
+    dict(id="vi-calles", zona="victorica", loc="Victorica", nombre="Avenida, acceso y Circunvalación", tipo="calles", vueltas=1,
+         paso=[(-36.21749, -65.43518), (-36.22298, -65.42907), (-36.21911, -65.42428), (-36.21653, -65.421), (-36.215, -65.42282), (-36.21054, -65.42846), (-36.20409, -65.43598), (-36.21048, -65.44391), (-36.21456, -65.43947)]),
+    dict(id="vi-travesia", zona="victorica", loc="Victorica", nombre="Camino del oeste y borde norte", tipo="travesia",
+         paso=[(-36.22453, -65.46398), (-36.21881, -65.45336), (-36.21236, -65.449), (-36.20444, -65.44754), (-36.20473, -65.43718)]),
+    dict(id="ia-calles", zona="alvear", loc="Intendente Alvear", nombre="Las cuatro avenidas y la plaza", tipo="calles", vueltas=1,
+         paso=[(-35.23863, -63.59595), (-35.23863, -63.58733), (-35.22939, -63.58733), (-35.22939, -63.59301), (-35.234, -63.59301), (-35.234, -63.59857), (-35.23863, -63.59857)]),
+    dict(id="ia-travesia", zona="alvear", loc="Intendente Alvear", nombre="Caminos vecinales del sur", tipo="travesia",
+         paso=[(-35.25034, -63.61075), (-35.25043, -63.58008), (-35.24638, -63.58008), (-35.24638, -63.59218)]),
+    dict(id="ia-circuito", zona="alvear", loc="Intendente Alvear", nombre="Circuito del sur", tipo="circuito", vueltas=4,
+         vias=[560548989], largada=(-35.25189, -63.59767), hacia=(-35.25188, -63.59726)),
 ]
 
 
@@ -552,12 +588,12 @@ def armar(tr):
     curva = np.abs(np.diff(dirs)) / 3
     radio = 1 / max(float(np.percentile(curva, 99.9)), 1e-6)
     assert np.isfinite(eje).all() and saltos.max() < 6, f"{tr['id']}: hueco de {saltos.max():.1f} m"
-    assert (900 if circ else 1500 if calles_t else 3500) < largo < (9000 if not cerrado else 11500), f"{tr['id']}: largo {largo:.0f}"
+    assert (600 if circ else 1500 if calles_t else 3500) < largo < (9000 if not cerrado else 11500), f"{tr['id']}: largo {largo:.0f}"
     assert radio > 6, f"{tr['id']}: radio mínimo {radio:.1f}"
     print(f"{tr['id']:12} {largo:6.0f} m  radio {radio:5.1f}  giros {int((np.abs(dirs[8:] - dirs[:-8]) > 0.9).sum() / 8):3}  casas {len(casas)}  edif {len(edif)}  "
           f"árboles {len(arboles)}  calles {len(calles)}  desnivel {alt.max() - base:.0f} m  tierra {sum(p[1] for p in pega) / len(pega):.0%}", flush=True)
     print("   ", ", ".join(n for _, n in nombres)[:300])
-    return dict(id=tr["id"], loc=tr["loc"], nombre=tr["nombre"], tipo=tr["tipo"], vueltas=tr.get("vueltas", 1), ancho=ancho, monte=int(tr["zona"] != "pico"),
+    return dict(id=tr["id"], loc=tr["loc"], nombre=tr["nombre"], tipo=tr["tipo"], vueltas=tr.get("vueltas", 1), ancho=ancho, monte=int(tr["zona"] in MONTE),
                 eje=dm(eje), nombres=nombres, sup=sup, esquinas=esquinas,
                 calles=[[w, ti, dm(p)] for p, w, ti, _ in calles], edif=[[round(h, 1), k, dm(p)] for p, h, k in edif],
                 casas=[[round(v, 2) if i == 4 else round(v, 1) if i < 6 else v for i, v in enumerate(c)] for c in casas],
@@ -569,7 +605,7 @@ if __name__ == "__main__":
     datos = [armar(t) for t in TRAMOS if len(sys.argv) < 3 or t["id"] in sys.argv[2:]]
     if len(sys.argv) >= 3:  # con ids: se rehacen solo esos y el resto queda como estaba
         nuevos = {d["id"]: d for d in datos}
-        datos = [nuevos.get(d["id"], d) for d in json.loads(SALIDA.read_text(encoding="utf-8").split("window.TRAMOS=", 1)[1].rstrip().rstrip(";"))]
+        datos = [nuevos.pop(d["id"], d) for d in json.loads(SALIDA.read_text(encoding="utf-8").split("window.TRAMOS=", 1)[1].rstrip().rstrip(";"))] + list(nuevos.values())
     if datos:
         SALIDA.write_text("/* Calles: colaboradores de OpenStreetMap (ODbL). Relieve: Terrain Tiles (Mapzen/AWS). Generado por datos/armar_tramos.py */\nwindow.TRAMOS="
                           + json.dumps(datos, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")

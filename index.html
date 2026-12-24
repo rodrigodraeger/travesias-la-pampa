@@ -19,22 +19,22 @@ button:focus-visible { outline: 3px solid var(--azul); outline-offset: 2px; }
 h1 { font-weight: 900; font-size: 52px; line-height: 1; letter-spacing: -.02em; }
 #menu > p { margin: 8px 0 18px; max-width: 44ch; }
 table { width: 100%; border-collapse: collapse; }
-th { text-align: left; font-weight: 700; font-size: 15px; padding: 0 8px 6px; border-bottom: 2px solid var(--tinta); }
-td { border-bottom: 1px solid var(--renglon); padding: 0; vertical-align: top; }
-td:first-child { font-weight: 900; font-size: 20px; padding: 10px 8px 8px; white-space: nowrap; }
-td button { display: block; width: 100%; min-height: 58px; text-align: left; padding: 9px 10px 6px; font-size: 15px; line-height: 1.25; }
-td button b { display: block; font-weight: 700; }
-td button small { display: none; font-size: 12px; font-weight: 900; }
-#opciones { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 14px; align-items: center; }
+td { border-bottom: 1px solid var(--renglon); }
+#modo, #locs { display: flex; flex-wrap: wrap; gap: 8px; }
+#modo button, #locs button { padding: 8px 14px 5px; border-radius: 5px; box-shadow: inset 0 0 0 2px var(--tinta); font-weight: 700; font-size: 15px; }
+#modo button::before, #locs button::before { content: ''; display: inline-block; width: 11px; height: 11px; margin-right: 8px; border: 2px solid currentColor; }
+#modo button[aria-pressed=true], #locs button[aria-pressed=true] { background: var(--tinta); color: #fff; }
+#modo button[aria-pressed=true]::before, #locs button[aria-pressed=true]::before { background: #fff; box-shadow: inset 0 0 0 2px var(--tinta); }
+#opciones { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 12px 0 14px; align-items: center; }
 #opciones label { font-weight: 700; font-size: 15px; }
-#fiesta { font: inherit; color: inherit; background: #fff; border: 2px solid var(--tinta); border-radius: 5px; padding: 6px 6px 3px; margin-left: 4px; }
-#modo { display: flex; gap: 8px; }
-#modo button { padding: 8px 14px 5px; border-radius: 5px; box-shadow: inset 0 0 0 2px var(--tinta); font-weight: 700; font-size: 15px; }
-#modo button::before { content: ''; display: inline-block; width: 11px; height: 11px; margin-right: 8px; border: 2px solid currentColor; }
-#modo button[aria-pressed=true] { background: var(--tinta); color: #fff; }
-#modo button[aria-pressed=true]::before { background: #fff; box-shadow: inset 0 0 0 2px var(--tinta); }
-td button:hover { background: #E8F0F8; }
-td button[aria-pressed=true] { background: var(--azul); color: #fff; }
+#opciones select, #opciones input { font: inherit; font-weight: 400; color: inherit; background: #fff; border: 2px solid var(--tinta); border-radius: 5px; padding: 6px 6px 3px; margin-left: 4px; max-width: 250px; }
+#opciones input { width: 210px; -webkit-user-select: text; user-select: text; }
+#opciones select:focus-visible, #opciones input:focus-visible { outline: 3px solid var(--azul); outline-offset: 2px; }
+#lista { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+#lista button { text-align: left; padding: 8px 10px 5px; font-size: 15px; line-height: 1.25; border-radius: 5px; box-shadow: inset 0 0 0 2px var(--tinta); }
+#lista button b { display: block; font-weight: 700; } #lista button small { display: block; font-size: 13px; font-weight: 900; }
+#lista button:hover, #locs button:hover, #modo button:hover { background: #E8F0F8; }
+#lista button[aria-pressed=true] { background: var(--azul); color: #fff; box-shadow: inset 0 0 0 2px var(--azul); }
 #ficha { display: grid; grid-template-columns: 1fr 176px; gap: 4px 20px; margin-top: 18px; align-items: end; }
 #ficha h2 { font-size: 23px; line-height: 1.15; font-weight: 900; }
 #ficha p { font-size: 16px; margin-top: 6px; }
@@ -49,7 +49,10 @@ td button[aria-pressed=true] { background: var(--azul); color: #fff; }
 #fuentes { margin-top: auto; padding-top: 14px; font-size: 13px; }
 #fin:focus { outline: 0; }
 #fin { left: 28px; bottom: 28px; width: min(470px, calc(100vw - 56px)); padding: 24px 28px; }
+#fin { max-height: calc(100vh - 56px); overflow: auto; touch-action: pan-y; }
 #fin h2 { font-size: 38px; font-weight: 900; line-height: 1.05; margin-bottom: 12px; }
+#fin > p { margin: -4px 0 10px; font-size: 16px; }
+#fin th { text-align: left; font-weight: 900; font-size: 15px; padding: 14px 4px 3px; border-bottom: 2px solid var(--tinta); }
 #fin td { font-weight: 400; font-size: 17px; padding: 8px 4px 5px; } #fin td:last-child { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 #fin tr.yo td { font-weight: 900; }
 #fin div { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
@@ -59,11 +62,12 @@ td button[aria-pressed=true] { background: var(--azul); color: #fff; }
 #dedos button { pointer-events: auto; touch-action: none; width: 82px; height: 82px; background: #fff; border: 2px solid var(--tinta); border-radius: 6px; font-weight: 700; font-size: 15px; opacity: .88; }
 #dedos button.on { background: var(--amarillo); }
 #pausar { position: fixed; top: 156px; left: 18px; background: #fff; border: 2px solid var(--tinta); border-radius: 5px; padding: 8px 14px 5px; font-weight: 700; display: none; }
-@media (pointer: coarse) { body.jugando #dedos { display: flex; } body.jugando #pausar { display: block; } #teclas, #modo { display: none; } }
+#l-auto2[hidden] { display: none; }
+@media (pointer: coarse) { body.jugando #dedos { display: flex; } body.jugando #pausar { display: block; } #teclas, #modo [data-m=dos], #l-auto2 { display: none; } }
 [hidden] { display: none !important; }
 #error { inset: 28px auto auto 28px; padding: 22px; max-width: 480px; }
-@media (max-height: 860px) { #opciones { margin-bottom: 8px; } #opciones label { font-size: 14px; } #fiesta { padding: 3px 4px 0; } #modo button { padding: 5px 12px 2px; font-size: 14px; } #menu > #teclas { margin-top: 6px; font-size: 14px; } #menu { top: 12px; bottom: 12px; padding: 16px 22px 10px; } h1 { font-size: 36px; } #menu > p { margin: 2px 0 6px; font-size: 15px; } #menu > #fuentes { font-size: 12px; margin: auto 0 0; } #ficha h2 { font-size: 20px; } #ficha .boton { padding: 9px 22px 6px; } td button { min-height: 46px; padding: 5px 10px 2px; font-size: 14px; } td:first-child { padding-top: 6px; } #ficha, #teclas { margin-top: 6px; } #mapa { height: 112px; } #fuentes { padding-top: 8px; font-size: 12px; } th { font-size: 14px; } }
-@media (max-width: 620px) { #menu { left: 10px; top: 10px; bottom: 10px; width: calc(100vw - 20px); padding: 18px 14px; } h1 { font-size: 40px; } thead { display: none; } tr { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--renglon); } td { flex: 1 1 0; border: 0; } td:first-child { flex: 0 0 100%; font-size: 17px; padding: 8px 6px 0; } td button { padding: 4px 6px; font-size: 13px; } td button small { display: block; } #ficha { grid-template-columns: 1fr 120px; } #mapa { width: 120px; height: 120px; } #fin { left: 10px; bottom: 10px; width: calc(100vw - 20px); } #dedos { padding: 0 10px calc(14px + env(safe-area-inset-bottom)); } #dedos div { gap: 6px; } #dedos button { width: 66px; height: 76px; padding: 0; font-size: 12px; } }
+@media (max-height: 860px) { #opciones { margin: 6px 0 8px; gap: 5px 14px; } #opciones label { font-size: 14px; } #opciones select, #opciones input { padding: 3px 4px 0; } #modo button, #locs button { padding: 5px 12px 2px; font-size: 14px; } #lista { margin-top: 6px; } #lista button { padding: 5px 10px 2px; font-size: 14px; } #fin { max-height: calc(100vh - 24px); bottom: 12px; padding: 16px 22px; } #fin h2 { font-size: 30px; } #fin td { padding: 5px 4px 2px; font-size: 16px; } #menu > #teclas { margin-top: 6px; font-size: 14px; } #menu { top: 12px; bottom: 12px; padding: 16px 22px 10px; } h1 { font-size: 36px; } #menu > p { margin: 2px 0 6px; font-size: 15px; } #menu > #fuentes { font-size: 12px; margin: auto 0 0; } #ficha h2 { font-size: 20px; } #ficha .boton { padding: 9px 22px 6px; } #ficha, #teclas { margin-top: 6px; } #mapa { height: 112px; } #fuentes { padding-top: 8px; font-size: 12px; } }
+@media (max-width: 620px) { #menu { left: 10px; top: 10px; bottom: 10px; width: calc(100vw - 20px); padding: 18px 14px; } h1 { font-size: 40px; } #lista { grid-template-columns: 1fr; } #opciones select, #opciones input { max-width: 100%; } #ficha { grid-template-columns: 1fr 120px; } #mapa { width: 120px; height: 120px; } #fin { left: 10px; bottom: 10px; width: calc(100vw - 20px); } #dedos { padding: 0 10px calc(14px + env(safe-area-inset-bottom)); } #dedos div { gap: 6px; } #dedos button { width: 66px; height: 76px; padding: 0; font-size: 12px; } }
 </style>
 </head>
 <body>
@@ -72,11 +76,14 @@ td button[aria-pressed=true] { background: var(--azul); color: #fff; }
 <main id="menu" class="hoja" hidden>
   <h1>Travesías</h1>
   <p>Carreras por calles, caminos de tierra y circuitos de La Pampa, trazados sobre el mapa real.</p>
-  <div id="opciones"><div id="modo" role="group" aria-label="Cantidad de jugadores"><button data-j="1">Una persona</button><button data-j="2">Dos personas en el mismo teclado</button></div><label>Festividad <select id="fiesta"></select></label></div>
-  <table>
-    <thead><tr><th scope="col">Localidad</th><th scope="col">Por las calles</th><th scope="col">Por la tierra</th><th scope="col">En el circuito</th></tr></thead>
-    <tbody id="lista"></tbody>
-  </table>
+  <div id="modo" role="group" aria-label="Quiénes juegan"><button data-m="uno">Una persona</button><button data-m="dos">Dos a la vez, en el mismo teclado</button><button data-m="turnos">Torneo por turnos</button></div>
+  <div id="opciones">
+    <label id="l-nombres">Tu nombre <input id="nombres" maxlength="130" autocomplete="off" spellcheck="false" placeholder="Ana, Beto, Caro"></label>
+    <label>Auto <select id="auto"></select></label><label id="l-auto2">Auto del jugador 2 <select id="auto2"></select></label>
+    <label>Dificultad <select id="nivel"></select></label><label>Festividad <select id="fiesta"></select></label><label>Se corre <select id="serie"></select></label>
+  </div>
+  <div id="locs" role="group" aria-label="Localidad"></div>
+  <div id="lista" role="group" aria-label="Tramo"></div>
   <section id="ficha">
     <div><h2 id="f-nombre"></h2><p id="f-datos"></p></div>
     <canvas id="mapa"></canvas>
@@ -85,7 +92,7 @@ td button[aria-pressed=true] { background: var(--azul); color: #fff; }
   <p id="teclas">Flechas o WASD para manejar, espacio para el freno de mano, R para volver al camino, C para cambiar la cámara, M para el sonido y Esc para la pausa.</p>
   <p id="fuentes">Calles, caminos y circuitos: colaboradores de OpenStreetMap, licencia ODbL. Relieve: Terrain Tiles. Las travesías usan caminos vecinales de cada zona y no copian un recorrido oficial de rally. El trazado de cada circuito es el del mapa; tribunas, boxes y carteles están inventados, igual que las casas sin plano y lo que cada festividad deja en la calle.</p>
 </main>
-<section id="fin" class="hoja" tabindex="-1" hidden><h2 id="fin-t"></h2><table><tbody id="fin-l"></tbody></table><div><button class="boton" id="fin-a"></button><button class="boton otro" id="fin-b">Correr de nuevo</button><button class="boton otro" id="fin-c">Elegir otro tramo</button></div></section>
+<section id="fin" class="hoja" tabindex="-1" hidden><h2 id="fin-t"></h2><p id="fin-s"></p><table><tbody id="fin-l"></tbody></table><div><button class="boton" id="fin-a"></button><button class="boton otro" id="fin-b">Correr de nuevo</button><button class="boton otro" id="fin-c">Elegir otro tramo</button></div></section>
 <div id="dedos"><div><button data-k="izq">Izquierda</button><button data-k="der">Derecha</button></div><div><button data-k="mano">Freno de mano</button><button data-k="freno">Frenar</button><button data-k="gas">Acelerar</button></div></div>
 <button id="pausar">Pausa</button>
 <section id="error" class="hoja" hidden></section>
