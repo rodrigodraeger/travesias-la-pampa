@@ -104,10 +104,19 @@ class Red {
     } return mejor;
   }
 }
+/* Festividades: qué queda tirado en la calle. Cada cosa tiene nombre y forma propia, así no depende del color. */
+const FIESTAS = [
+  { id: '', nombre: 'Un día cualquiera', cosas: [] },
+  { id: 'navidad', nombre: 'Navidad', colores: ['#E0262F', '#F7C928', '#2E9B57', '#F6F8F8'], cosas: [{ nombre: 'Sidra', forma: 'charco', mu: .36, colores: ['#F3E08A'] }, { nombre: 'Papel de regalo', forma: 'papeles', mu: .46, colores: ['#E0262F', '#2E9B57', '#F7C928', '#F6F8F8'] }] },
+  { id: 'artesanos', nombre: 'Feria de artesanos', colores: ['#C96A3B', '#F6F8F8', '#2F62C9', '#F7C928'], cosas: [{ nombre: 'Cuentas de collar', forma: 'puntos', mu: .34, colores: ['#2F62C9', '#E0262F', '#F7C928', '#F6F8F8', '#2B2F38'] }, { nombre: 'Viruta', forma: 'papeles', mu: .48, colores: ['#E8C98E', '#D2A868'] }] },
+  { id: 'colectividades', nombre: 'Día de las colectividades', colores: ['#F6F8F8'], cosas: [{ nombre: 'Aceite', forma: 'charco', mu: .3, colores: ['#4A4038'] }, { nombre: 'Arroz', forma: 'puntos', mu: .42, colores: ['#F6F8F8', '#F3E08A'] }] },
+  { id: 'carnaval', nombre: 'Carnaval', colores: ['#E0262F', '#F7C928', '#2F62C9', '#2E9B57', '#7B4FA3', '#F08BB0'], cosas: [{ nombre: 'Espuma', forma: 'espuma', mu: .38, colores: ['#F6F8F8'] }, { nombre: 'Agua', forma: 'charco', mu: .5, colores: ['#7FC3E6'] }] },
+];
 const pares = (v, k = .1) => { const o = []; for (let i = 0; i < v.length; i += 2) o.push([v[i] * k, v[i + 1] * k]); return o; };
 
 /* Parte del mundo que usa la física: no necesita dibujo */
-function trazarPista(t) {
+function trazarPista(t, fiestaId = '') {
+  const fiesta = FIESTAS.find(f => f.id === fiestaId);
   const calles = t.tipo === 'calles', circuito = t.tipo === 'circuito', eje = pares(t.eje), n = eje.length, cerrado = calles || circuito, r = azarCon(t.id.length * 977 + n);
   const en = i => cerrado ? ((i % n) + n) % n : Math.max(0, Math.min(n - 1, i));
   const tan = [], k = new Float32Array(n);
@@ -128,6 +137,12 @@ function trazarPista(t) {
     if (!recto(i, 9)) continue;
     if (r() < .62) lomas.push({ i, x: eje[i][0], z: eje[i][1], d: tan[i], a: r() < .7 ? .9 + r() * .6 : -(.5 + r() * .4), s: 7.5 + r() * 4 });
     else guadales.push({ i0: i, i1: i + 4 + Math.floor(r() * 6), lado: r() < .5 ? -1 : 1 });
+  }
+  // lo que quedó tirado ocupa media calzada: se esquiva por el otro lado
+  if (fiesta.cosas.length) for (let i = 45; i < n - 50; i += 45 + Math.floor(r() * 55)) {
+    const i1 = i + 4 + Math.floor(r() * 5), cosa = Math.floor(r() * fiesta.cosas.length), ld = r() < .5 ? -1 : 1; let libre = true;
+    for (let j = i - 4; j <= i1 + 4; j++) if (Math.abs(k[en(j)]) > .012) libre = false;
+    if (libre && !lomas.some(l => Math.abs(l.i - i) < 16) && !guadales.some(g => Math.abs(g.i0 - i) < 20)) guadales.push({ i0: i, i1, lado: ld, cosa, mu: fiesta.cosas[cosa].mu, nombre: fiesta.cosas[cosa].nombre });
   }
   const celdaL = new Map(); for (const l of lomas) { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const q = (Math.floor(l.x / 60) + a) + ',' + (Math.floor(l.z / 60) + b); if (!celdaL.has(q)) celdaL.set(q, []); celdaL.get(q).push(l); } }
 
@@ -152,10 +167,10 @@ function trazarPista(t) {
     i = Math.max(j, i + 1);
   }
   for (const l of lomas) notas.push({ i: l.i - 3, fin: l.i + 2, aviso: l.a > 0 ? 'Loma' : 'Badén' });
-  for (const g of guadales) notas.push({ i: g.i0, fin: g.i1, aviso: 'Guadal', lado: g.lado });
+  for (const g of guadales) notas.push({ i: g.i0, fin: g.i1, aviso: g.nombre || 'Guadal', lado: g.lado, mancha: !!g.mu });
   notas.sort((a, b) => a.i - b.i);
 
-  return { t, calles, circuito, cerrado, eje, n, en, tan, k, hw, limI, limD, sup, lomas, guadales, altura, notas, nombreEn, largo: n * 3 };
+  return { t, fiesta, calles, circuito, cerrado, eje, n, en, tan, k, hw, limI, limD, sup, lomas, guadales, altura, notas, nombreEn, largo: n * 3 };
 }
 
 function construir(pista, mat) {
@@ -183,7 +198,7 @@ function construir(pista, mat) {
   const banda = txt => at.celda(620, 74, (g, w, h) => { guarda(g, w, h, '#fff', '#E0262F', '#2B2F38'); g.fillStyle = '#fff'; g.fillRect(w * .2, 0, w * .6, h); g.fillStyle = '#2B2F38'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '900 54px Overpass'; g.fillText(txt, w / 2, h * .58); });
   const bLarga = banda('Largada'), bLlega = banda('Llegada');
   const flecha = [1, -1].map(s => at.celda(110, 110, (g, w, h) => { g.fillStyle = '#F7C928'; g.fillRect(0, 0, w, h); g.fillStyle = '#2B2F38'; g.translate(w / 2, h / 2); g.scale(s, 1); for (const x of [-32, 4]) { g.beginPath(); g.moveTo(x, -38); g.lineTo(x + 14, -38); g.lineTo(x + 36, 0); g.lineTo(x + 14, 38); g.lineTo(x, 38); g.lineTo(x + 20, 0); g.fill(); } g.setTransform(1, 0, 0, 1, 0, 0); }));
-  const avisos = {}; for (const q of ['Loma', 'Badén', 'Guadal']) avisos[q] = at.celda(150, 60, (g, w, h) => letrero(g, w, h, q, '#F7C928', '#2B2F38', r, 900));
+  const avisos = {}; for (const q of ['Loma', 'Badén', 'Guadal', ...pista.fiesta.cosas.map(c => c.nombre)]) avisos[q] = at.celda(q.length > 8 ? 250 : 150, 60, (g, w, h) => letrero(g, w, h, q, '#F7C928', '#2B2F38', r, 900));
   const gomas = at.celda(240, 76, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); for (let f = 0; f < 2; f++) for (let k = 0; k < 6; k++) { const x = k * 40 + 20, y = 19 + f * 38; g.fillStyle = (k + f) & 1 ? '#E0262F' : '#F6F8F8'; g.beginPath(); g.arc(x, y, 18, 0, 7); g.fill(); g.strokeStyle = '#2B2F38'; g.lineWidth = 4; g.beginPath(); g.arc(x + (r() - .5) * 2, y + (r() - .5) * 2, 17, 0, 7); g.stroke(); g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 7, 0, 7); g.stroke(); } });
   const frenada = [100, 50].map(q => at.celda(110, 70, (g, w, h) => letrero(g, w, h, String(q), '#fff', '#2B2F38', r, 900)));
   const torre = at.celda(420, 60, (g, w, h) => letrero(g, w, h, t.nombre, '#1E5FA8', '#fff', r, 900));
@@ -235,7 +250,19 @@ function construir(pista, mat) {
   } else {
     const idR = nid(), idHuella = idR + .002; let i0 = 0;
     for (let i = 1; i <= n; i++) if (i === n || pista.sup[i] !== pista.sup[i0]) { cinta(E.slice(i0, Math.min(n, i + 1)), -hw, hw, .14, pista.sup[i0] ? C.tierra : C.asfalto, pista.sup[i0] ? idR : idAsf, 2); if (pista.sup[i0]) for (const d of [-2.5, -1, 1, 2.5]) cinta(E.slice(i0, Math.min(n, i + 1)), d - .34, d + .34, .165, C.huella, idHuella); i0 = i; }
-    for (const g of pista.guadales) { const id = nid(), N = (g.i1 - g.i0 + 1) * 3, borde = j => { const f = j / N, a = 2.2 * Math.sqrt(Math.sin(Math.PI * f)) * (1 + .12 * Math.sin(j * 1.7 + g.i0)), i = g.i0 - .5 + f * (g.i1 - g.i0 + 1), c = g.lado * hw * .5; return [P(...lado(i, c - a), .19), P(...lado(i, c + a), .19)]; }; for (let j = 0; j < N; j++) { const a = borde(j), b = borde(j + 1); M(a[0][0], a[0][2]).quad(a[1], b[1], b[0], a[0], C.guadal, id); } }
+    for (const g of pista.guadales) { if (g.mu) continue; const id = nid(), N = (g.i1 - g.i0 + 1) * 3, borde = j => { const f = j / N, a = 2.2 * Math.sqrt(Math.sin(Math.PI * f)) * (1 + .12 * Math.sin(j * 1.7 + g.i0)), i = g.i0 - .5 + f * (g.i1 - g.i0 + 1), c = g.lado * hw * .5; return [P(...lado(i, c - a), .19), P(...lado(i, c + a), .19)]; }; for (let j = 0; j < N; j++) { const a = borde(j), b = borde(j + 1); M(a[0][0], a[0][2]).quad(a[1], b[1], b[0], a[0], C.guadal, id); } }
+  }
+  /* ---- festividad: lo tirado en la calle ---- */
+  const F = pista.fiesta, hoja = (p, w, h, an, col, id, y = .22) => { const c = Math.cos(an), s = Math.sin(an), q = (a, b) => P(p[0] + a * c - b * s, p[1] + a * s + b * c, y); M(...p).quad(q(-w, -h), q(-w, h), q(w, h), q(w, -h), col, id); };
+  for (const g of pista.guadales) if (g.mu) {
+    const c = F.cosas[g.cosa], cols = c.colores.map(hex), rz = azarCon(g.i0 * 7 + 3), L = g.i1 - g.i0 + 1, cen = g.lado * hw * .5, id = nid(), N = L * 3;
+    if (c.forma === 'charco') { const borde = j => { const f = j / N, a = hw * .42 * Math.sqrt(Math.sin(Math.PI * f)) * (1 + .16 * Math.sin(j * 1.7 + g.i0)), i = g.i0 - .5 + f * L; return [P(...lado(i, cen - a), .22), P(...lado(i, cen + a), .22)]; }; for (let j = 0; j < N; j++) { const a = borde(j), b = borde(j + 1); M(a[0][0], a[0][2]).quad(a[1], b[1], b[0], a[0], cols[0], id); } }
+    else for (let j = 0; j < L * (c.forma === 'espuma' ? 5 : 11); j++) {
+      const f = .04 + rz() * .92, p = lado(g.i0 - .5 + f * L, cen + (rz() * 2 - 1) * hw * .42 * Math.sqrt(Math.sin(Math.PI * f))), col = cols[j % cols.length];
+      if (c.forma === 'puntos') hoja(p, .13, .13, rz() * 3, col, nid());
+      else if (c.forma === 'papeles') hoja(p, .2 + rz() * .12, .3 + rz() * .16, rz() * 3, col, nid());
+      else { const e = .28 + rz() * .3; M(...p).bola(p[0], altura(...p) + .2 + e * .3, p[1], e, e * .6, e, col, nid(), rz, 0); }
+    }
   }
   for (const p of t.vias) { const q = partir(pares(p), 6); cinta(q, -1.4, 1.4, .1, C.poste, nid()); for (const d of [-.7, .7]) cinta(q, d - .06, d + .06, .2, C.negro, nid()); }
 
@@ -303,7 +330,7 @@ function construir(pista, mat) {
     M(...p).quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y0 + h, b[1]], [a[0], y0 + h, a[1]], C.blanco, id, cara);
   };
   for (const q of pista.notas) {
-    if (q.aviso) { const p = lado(q.i - 9, hw + 2.6); poste(p, 1.6); chapa(p, tan[en(q.i - 9)], 1.35, 1.9, .76, avisos[q.aviso]); }
+    if (q.aviso) { const p = lado(q.i - 9, hw + 2.6); poste(p, 1.6); chapa(p, tan[en(q.i - 9)], 1.35, q.aviso.length > 8 ? 3.1 : 1.9, .76, avisos[q.aviso]); }
     else if (q.cat < (circuito ? 4 : 5)) for (let j = 0; j < 3; j++) { const i = Math.round(q.i + (q.fin - q.i) * (.35 + j * .22)), d = -q.lado * ((q.lado > 0 ? pista.limI : pista.limD)[en(i)] + .5), p = lado(i, d); poste(p, 1.1); chapa(p, tan[en(q.i - 3)], 1.05, 1.15, 1.15, flecha[q.lado > 0 ? 0 : 1]); }
   }
   if (circuito) for (const q of pista.notas) if (q.cat < 5) frenada.forEach((cara, j) => { const i = q.i - (j ? 17 : 33), p = lado(i, -q.lado * (hw + 2.4)); if (Math.abs(pista.k[en(i)]) > .006) return; poste(p, 1.2, C.gris); chapa(p, tan[en(i)], 1.1, 1.25, .8, cara); });
@@ -333,7 +360,16 @@ function construir(pista, mat) {
   ];
   const lotes = new Map(), q4 = new T.Quaternion(), eY = new T.Vector3(0, 1, 0);
   const planta = (k, x, z, e, gi = r() * TAU, tinte) => { const c = k + '|' + Math.floor(x / 260) + ',' + Math.floor(z / 260); if (!lotes.has(c)) lotes.set(c, []); lotes.get(c).push([new T.Matrix4().compose(new T.Vector3(x, altura(x, z), z), q4.setFromAxisAngle(eY, gi).clone(), new T.Vector3(e, e * (.88 + r() * .24), e)), tinte]); };
-  for (let i = 0; i < t.arboles.length; i += 3) planta(t.arboles[i + 2], t.arboles[i], t.arboles[i + 1], .8 + r() * .5);
+  // puestos y arbolitos de la festividad: se reservan antes de plantar, así ningún árbol les crece adentro
+  const puestos = [], tapado = new Set(), polis = F.id && cerrado ? t.edif.map(e => pares(e[2])) : [];
+  const construido = (x, z) => polis.some(q => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > z) !== (q[j][1] > z) && x < (q[j][0] - q[i][0]) * (z - q[i][1]) / (q[j][1] - q[i][1]) + q[i][0]) c = !c; return c; })
+    || t.casas.some(([cx, cz, fr, fo, gi]) => { const dx = x - cx, dz = z - cz, sn = Math.sin(gi), cs = Math.cos(gi); return Math.abs(dx * cs - dz * sn) < fr / 2 && Math.abs(dx * sn + dz * cs) < fo / 2; });
+  if (F.id && cerrado) for (let i = 9, v = 0; i < n - 4; i += circuito ? 26 : 13, v++) {
+    const arbolito = F.id === 'navidad' && v % 4 === 1; if (Math.abs(pista.k[i]) > .012 || !(arbolito || (F.id !== 'navidad' && v % 2 === 0))) continue;
+    const s = v & 2 ? 1 : -1, j = i + 5, d = (s > 0 ? pista.limD : pista.limI)[en(j)] + 1.25, p = lado(j, s * d); if (red.cerca(...p)[0] < 1.5 || [-1, 0, 1.2].some(f => [-1.4, 1.4].some(e => construido(...lado(j + e / 3, s * (d + f)))))) continue;
+    puestos.push({ v, s, j, d, p, arbolito }); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) tapado.add((Math.round(p[0] / 3) + a) + ',' + (Math.round(p[1] / 3) + b));
+  }
+  for (let i = 0; i < t.arboles.length; i += 3) if (!tapado.has(Math.round(t.arboles[i] / 3) + ',' + Math.round(t.arboles[i + 1] / 3))) planta(t.arboles[i + 2], t.arboles[i], t.arboles[i + 1], .8 + r() * .5);
   if (!cerrado) {
     for (let i = 0; i < n; i++) for (let k = 0; k < 7; k++) { const d = (r() < .5 ? -1 : 1) * (hw + .4 + r() ** 1.6 * 42), p = lado(i, d); if (guia.cerca(p[0], p[1])[0] < hw + .3 || red.cerca(p[0], p[1])[0] < .5) continue; if (r() < .88) planta(3, p[0], p[1], .7 + r() * .9); else if (Math.abs(d) > hw + 8) planta(4, p[0], p[1], .6 + r() * .9); }
     for (let k = 0; k < 9; k++) { const i = 30 + Math.floor(r() * (n - 60)), s = r() < .5 ? -1 : 1, d0 = 26 + r() * 60; for (let j = 0; j < 7; j++) { const p = lado(i + (r() - .5) * 14 | 0, s * (d0 + r() * 22)); if (guia.cerca(...p)[0] > 18 && red.cerca(...p)[0] > 4) planta(6, p[0], p[1], .95 + r() * .2); } }
@@ -357,6 +393,38 @@ function construir(pista, mat) {
   const publico = (i, s, cuantos) => { for (let j = 0; j < cuantos; j++) { const a = i + Math.floor((r() - .5) * 12), L = (s > 0 ? pista.limD : pista.limI)[en(a)], p = lado(a, s * (L + .8 + r() * 1.3)); if (guia.cerca(...p)[0] < L * .9) continue; const v = tan[en(a)]; planta(5, p[0], p[1], .92 + r() * .18, Math.atan2(v[1] * s, -v[0] * s) , ROPA[Math.floor(r() * ROPA.length)]); } };
   for (const q of pista.notas) if (!q.aviso) publico(Math.round((q.i + q.fin) / 2), -q.lado, calles ? 9 : 7);
   if (circuito) tribunas();
+  /* ---- festividad: lo colgado y los puestos ---- */
+  if (F.id && cerrado) {
+    const cols = F.colores.map(hex), paso = circuito ? 26 : 13;
+    const banderas = F.id !== 'colectividades' ? null : [['v', '#2E9B57', '#fff', '#E0262F'], ['h', '#C8102E', '#F7C928', '#C8102E'], ['h', '#2B2F38', '#D0202A', '#F7C928'], ['v', '#2F62C9', '#fff', '#E0262F'], ['h', '#75AADB', '#fff', '#75AADB'], ['h', '#D0202A', '#F7C928', '#2E9B57'], ['h', '#D0202A', '#fff', '#2F62C9'], ['v', '#D0202A', '#fff', '#D0202A'], ['h', '#2F62C9', '#F7C928'], ['h', '#fff', '#D0202A']]
+      .map(([d, ...c]) => at.celda(60, 40, (g, w, h) => { c.forEach((q, j) => { g.fillStyle = q; d === 'v' ? g.fillRect(w * j / c.length, 0, w / c.length + 1, h) : g.fillRect(0, h * j / c.length, w, h / c.length + 1); }); trazoRect(g, 1, 1, w - 2, h - 2, r, '#262b36', 2); }));
+    for (let i = 9, v = 0; i < n - 4; i += paso, v++) {
+      if (Math.abs(pista.k[i]) > .012) continue;
+      const a = lado(i, -pista.limI[i] - .45), b = lado(i, pista.limD[i] + .45), ya = altura(...a) + 6.3, yb = altura(...b) + 6.3, m = M(...a), id = nid(), comba = circuito ? 1.6 : .9, K = circuito ? 14 : 8;
+      poste(a, 6.3, C.gris, .07); poste(b, 6.3, C.gris, .07);
+      const g = u => [a[0] + (b[0] - a[0]) * u, ya + (yb - ya) * u - 4 * comba * u * (1 - u), a[1] + (b[1] - a[1]) * u];
+      for (let j = 0; j < K; j++) {
+        const u = g(j / K), w = g((j + 1) / K), col = cols[(j + v) % cols.length], md = [(u[0] + w[0]) / 2, (u[1] + w[1]) / 2, (u[2] + w[2]) / 2];
+        m.quad(u, w, [w[0], w[1] + .06, w[2]], [u[0], u[1] + .06, u[2]], F.id === 'navidad' ? C.verde : C.negro, id);
+        if (banderas) { const h = .62; m.quad([u[0], u[1] - h, u[2]], [w[0], w[1] - h, w[2]], w, u, C.blanco, nid(), banderas[(j + v * 3) % banderas.length]); }
+        else if (F.id === 'navidad') m.bola(md[0], md[1] - .24, md[2], .2, .22, .2, col, nid(), null, 0);
+        else m.tri(u, w, [md[0], md[1] - .7, md[2]], col, nid());
+      }
+    }
+    for (const { v, s, j, d, p, arbolito } of puestos) {
+      const y = Math.max(altura(...p), altura(...lado(j, s * (d - 1)))), mm = M(...p);
+      if (arbolito) { const ia = nid(); mm.tubo([p[0], y - .2, p[1]], [p[0], y + .8, p[1]], .16, .16, 5, C.madera, nid()); for (let q = 0; q < 3; q++) mm.tubo([p[0], y + .6 + q * 1.05, p[1]], [p[0], y + 2.3 + q * 1.05, p[1]], 1.25 - q * .3, .08, 8, C.verde, ia + q * .004, C.verde); for (let q = 0; q < 9; q++) { const an = q * 2.4, hh = .9 + q * .32, rr = (1.15 - q * .1) * .8; mm.bola(p[0] + Math.cos(an) * rr, y + hh, p[1] + Math.sin(an) * rr, .13, .13, .13, cols[q % 2], nid(), null, 0); } mm.bola(p[0], y + 4.55, p[1], .2, .2, .2, C.amarillo, nid(), null, 0); continue; }
+      // puesto: lo que se ve por encima de la valla es el toldo inclinado, la cenefa y el paño del fondo con lo que se vende colgado
+      const an = -Math.atan2(tan[en(j)][1], tan[en(j)][0]), ip = nid(), col = cols[(v >> 1) % cols.length], Q = (e, f, h) => { const q = lado(j + e / 3, s * (d + f)); return [q[0], y + h, q[1]]; };
+      for (const [e, f, h] of [[-1.5, -.9, 2.25], [1.5, -.9, 2.25], [1.5, .75, 2.9], [-1.5, .75, 2.9]]) mm.tubo(Q(e, f, -.2), Q(e, f, h), .05, .05, 4, C.gris, ip);
+      mm.quad(Q(-1.6, -1, 2.2), Q(1.6, -1, 2.2), Q(1.6, .85, 2.95), Q(-1.6, .85, 2.95), col, nid());
+      mm.quad(Q(-1.6, -1, 1.78), Q(1.6, -1, 1.78), Q(1.6, -1, 2.2), Q(-1.6, -1, 2.2), C.blanco, nid(), pan[(v >> 1) % pan.length]);
+      mm.quad(Q(-1.5, .75, .2), Q(1.5, .75, .2), Q(1.5, .75, 2.9), Q(-1.5, .75, 2.9), C.blanco, nid());
+      mm.caja(p[0], y, p[1], 2.6, 1.08, .9, an, C.madera, nid(), F.id === 'artesanos' ? hex('#C96A3B') : C.blanco);
+      for (let q = 0; q < 5; q++) { const o = Q((q - 2) * .55, .62, 1.45 + (q % 2) * .45); mm.bola(o[0], o[1], o[2], .17, .21, .17, cols[(q + v) % cols.length], nid(), null, 0); if (q < 4) { const u = Q((q - 1.5) * .5, 0, 1.24); mm.bola(u[0], u[1], u[2], .14, .16, .14, cols[(q + v + 1) % cols.length], nid(), null, 0); } }
+      publico(j, s, 3);
+    }
+  }
   for (const s of [1, -1]) { publico(cerrado ? 0 : 8, s, circuito ? 0 : 18); if (!cerrado) publico(n - 14, s, 16); }
   for (const [c, v] of lotes) {
     const k = +c.split('|')[0], im = new T.InstancedMesh(geos[k], mat, v.length); v.forEach(([m], i) => im.setMatrixAt(i, m));
@@ -423,5 +491,5 @@ function atlasAutos(numeros) {
   const num = numeros.map(k => { const d = giro => at.celda(100, 74, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); trazoRect(g, 3, 3, w - 6, h - 6, r); g.translate(w / 2, h / 2); g.rotate(giro); g.fillStyle = '#2B2F38'; g.font = '900 58px Overpass'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(k, 0, 5); g.setTransform(1, 0, 0, 1, 0, 0); }); return { guarda: guardaR, patente, num: d(0), techo: d(Math.PI / 2) }; });
   return { textura: at.textura(), num };
 }
-window.Mundo = { trazarPista, construir, hacerAuto, atlasAutos, Malla, hex, C, nid, trazoRect };
+window.Mundo = { FIESTAS, trazarPista, construir, hacerAuto, atlasAutos, Malla, hex, C, nid, trazoRect };
 })();

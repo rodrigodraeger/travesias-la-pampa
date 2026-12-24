@@ -24,7 +24,9 @@ function paso(a, c, pista) {
   const cs = Math.cos(a.th), sn = Math.sin(a.th); let vf = a.vx * cs + a.vz * sn, vl = -a.vx * sn + a.vz * cs;
   const tierra = pista.sup[a.i], fuera = Math.abs(a.off) > pista.hw + (pista.circuito ? 1.3 : .3);
   let mu = fuera ? .62 : tierra ? .8 : 1.12, roce = fuera ? 1.5 : tierra ? .45 : .2;
-  a.guadal = false; for (const g of pista.guadales) if (a.i >= g.i0 && a.i <= g.i1 && a.off * g.lado > -.2) { a.guadal = true; mu = .5; roce = 3.4 + Math.abs(vf) * .06; }
+  a.guadal = false; let res = null; for (const g of pista.guadales) if (a.i >= g.i0 && a.i <= g.i1 && a.off * g.lado > -.2) { if (g.mu) { res = g; mu = Math.min(mu, g.mu); } else { a.guadal = true; mu = .5; roce = 3.4 + Math.abs(vf) * .06; } }
+  // al pisar algo resbaloso la cola se va para un costado y la dirección responde tarde
+  if (res && !a.enAire && a.res !== res) a.r += -res.lado * .75 * Math.min(1, Math.abs(vf) / 26); a.res = res;
   a.tierra = tierra || fuera ? 1 : 0;
   a.giro += lim(c.giro - a.giro, -DT * 5.5, DT * 5.5);
   const av = Math.abs(vf);
@@ -38,7 +40,7 @@ function paso(a, c, pista) {
     vf += ac * DT;
     const d = a.giro * .62 / (1 + Math.pow(av / 15, 1.55)), rMax = mu * G * (c.mano ? 1.9 : 1.2) / Math.max(av, 3.5);
     const rq = lim(vf * Math.tan(d) / L * (c.mano ? 1.9 : 1), -rMax, rMax);
-    a.r += (rq - a.r) * (1 - Math.exp(-DT * (tierra || fuera ? 6.5 : 10)));
+    a.r += (rq - a.r) * (1 - Math.exp(-DT * (res ? 2.2 : tierra || fuera ? 6.5 : 10)));
     const agarre = mu * G * (c.mano ? .42 : 1), dv = lim(vl * 11 * DT, -agarre * DT, agarre * DT); vl -= dv;
     a.patina = Math.abs(vl) > 1.6 || (c.gas > .8 && av < 7) || (c.freno > .7 && av > 9) ? Math.min(1, .35 + Math.abs(vl) / 7) : 0;
   } else a.patina = 0;

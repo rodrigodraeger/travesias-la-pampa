@@ -1,7 +1,7 @@
 """Arma tramos.js con calles, caminos y circuitos reales de OpenStreetMap y relieve de Terrain Tiles.
 
-Uso: python armar_tramos.py <carpeta_cache>
-La carpeta guarda lo descargado; si está vacía se baja todo de nuevo.
+Uso: python armar_tramos.py <carpeta_cache> [id de tramo ...]
+La carpeta guarda lo descargado; si está vacía se baja todo de nuevo. Con ids se rehacen solo esos tramos.
 """
 import heapq
 import io
@@ -28,20 +28,25 @@ TIERRA = {"dirt", "unpaved", "compacted", "sand", "ground", "gravel", "earth"}
 
 # Puntos de paso (lat, lon) leídos sobre el mapa; el camino entre ellos lo resuelve Dijkstra.
 TRAMOS = [
-    dict(id="sr-calles", zona="srtoay", loc="Santa Rosa", nombre="Centro y plaza San Martín", tipo="calles", vueltas=2,
-         paso=[(-36.6210, -64.2915), (-36.6210, -64.2990), (-36.6189, -64.3013), (-36.6166, -64.2965), (-36.6178, -64.2850), (-36.6210, -64.2857)]),
+    dict(id="sr-calles", zona="srtoay", loc="Santa Rosa", nombre="Centro, Circunvalación y laguna Don Tomás", tipo="calles", vueltas=1,
+         paso=[(-36.62102, -64.2944), (-36.62102, -64.2990), (-36.6208, -64.3043), (-36.6170, -64.3062), (-36.6163, -64.3150), (-36.6190, -64.3213),
+               (-36.6232, -64.3212), (-36.6268, -64.3195), (-36.6290, -64.3160), (-36.6262, -64.3095), (-36.6252, -64.3060), (-36.62526, -64.2985),
+               (-36.62526, -64.28731), (-36.6188, -64.28731), (-36.6188, -64.29117), (-36.62102, -64.29117)]),
     dict(id="sr-travesia", zona="srtoay", loc="Santa Rosa", nombre="Del monte a la laguna Don Tomás", tipo="travesia",
          paso=[(-36.5973, -64.3690), (-36.6006, -64.3534), (-36.6052, -64.3404), (-36.6066, -64.3274), (-36.6219, -64.3231)]),
-    dict(id="gp-calles", zona="pico", loc="General Pico", nombre="Avenida San Martín y las vías", tipo="calles", vueltas=2,
-         paso=[(-35.66265, -63.7532), (-35.6648, -63.7504), (-35.6664, -63.7492), (-35.6700, -63.7550), (-35.6655, -63.7611), (-35.6642, -63.7627), (-35.6594, -63.7571)]),
+    dict(id="gp-calles", zona="pico", loc="General Pico", nombre="Avenida San Martín, plaza y las vías", tipo="calles", vueltas=1,
+         paso=[(-35.6600, -63.7567), (-35.6632, -63.7528), (-35.6690, -63.7460), (-35.6713, -63.7427), (-35.6747, -63.7467),
+               (-35.6658, -63.7568), (-35.6621, -63.7619), (-35.6589, -63.7581)]),
     dict(id="gp-travesia", zona="pico", loc="General Pico", nombre="Camino 501, entre lagunas", tipo="travesia",
          paso=[(-35.6792, -63.7175), (-35.6768, -63.6990), (-35.6792, -63.6898), (-35.7020, -63.6897)]),
-    dict(id="to-calles", zona="srtoay", loc="Toay", nombre="Plaza y bulevar Circunvalación", tipo="calles", vueltas=2,
-         paso=[(-36.6735, -64.3787), (-36.6760, -64.3760), (-36.6777, -64.3760), (-36.6812, -64.3806), (-36.6849, -64.3857), (-36.6792, -64.38742), (-36.6716, -64.3812)]),
+    dict(id="to-calles", zona="srtoay", loc="Toay", nombre="Plaza, parque y curva de Circunvalación", tipo="calles", vueltas=1,
+         paso=[(-36.6742, -64.3778), (-36.6768, -64.3750), (-36.6722, -64.3695), (-36.6743, -64.3668), (-36.6795, -64.3722), (-36.6842, -64.3777),
+               (-36.6815, -64.3808), (-36.68497, -64.38605), (-36.6820, -64.3915), (-36.6762, -64.3838), (-36.6728, -64.3800)]),
     dict(id="to-travesia", zona="srtoay", loc="Toay", nombre="Caminos comunales a Santa Rosa", tipo="travesia",
          paso=[(-36.6680, -64.3856), (-36.6600, -64.3955), (-36.6525, -64.3878), (-36.6330, -64.3633), (-36.6243, -64.3681)]),
-    dict(id="ac-calles", zona="acha", loc="General Acha", nombre="Plaza Belgrano y parque Campos", tipo="calles", vueltas=2,
-         paso=[(-37.3788, -64.6035), (-37.3777, -64.6060), (-37.3710, -64.6052), (-37.3701, -64.6000), (-37.3688, -64.5975), (-37.3725, -64.5930), (-37.3765, -64.5945), (-37.3797, -64.5950)]),
+    dict(id="ac-calles", zona="acha", loc="General Acha", nombre="Plaza, parque Campos y Circunvalación Este", tipo="calles", vueltas=1,
+         paso=[(-37.37765, -64.6025), (-37.37765, -64.6078), (-37.3693, -64.6080), (-37.3688, -64.5997), (-37.3685, -64.5929), (-37.3741, -64.5927),
+               (-37.3797, -64.5926), (-37.3797, -64.5949), (-37.3799, -64.6034), (-37.37876, -64.6034), (-37.37876, -64.5996), (-37.37765, -64.5996)]),
     dict(id="ac-travesia", zona="acha", loc="General Acha", nombre="Valle Argentino, camino al sur", tipo="travesia",
          paso=[(-37.3866, -64.6032), (-37.3935, -64.6031), (-37.3982, -64.6100), (-37.4069, -64.6200), (-37.4240, -64.6297)]),
     # Circuitos: las pistas tal como están dibujadas en OpenStreetMap. vias son los ids de way en orden; largada cae sobre la recta y hacia fija el sentido.
@@ -221,8 +226,8 @@ def ruta(els, tr):
         f = 4 if h.startswith("trunk") else 1.5 if h.startswith("primary") else 1
         if tr["tipo"] == "travesia" and not tierra:
             f *= 2
-        if tr["tipo"] == "calles" and tierra:
-            f *= 3
+        if tr["tipo"] == "calles":  # por las avenidas antes que por la cuadra de al lado
+            f = 3 if tierra else 0.8 if h.split("_")[0] in ("primary", "secondary", "tertiary") else f
         g = [(p["lat"], p["lon"]) for p in e["geometry"]]
         for a, b in zip(g, g[1:]):
             pos[a] = pos[b] = 1
@@ -429,6 +434,8 @@ def armar(tr):
 
     for q, _, _ in edif:
         ocupar(q)
+    # donde el mapa trae edificios de varios pisos, parte de los lotes sin plano también lo son
+    altos = [(sum(v[0] for v in q) / len(q), sum(v[1] for v in q) / len(q)) for q, h, _ in edif if h > 9]
     franja = 70 if calles_t else 130
     for p, w, ti, nom in ([] if circ else calles):  # en un autódromo no se inventan casas
         for a, b in zip(p, p[1:]):
@@ -458,6 +465,11 @@ def armar(tr):
                             dentro(x, y, q) for c in celdas(q) for o in ocupado.get(c, ()) for x, y in (muestras(o) if len(o) == 4 else o)):
                         continue
                     ocupar(q)
+                    cx, cy = ox + ux * fr / 2 + vx * fo / 2, oy + uy * fr / 2 + vy * fo / 2
+                    torres = sum(1 for a2 in altos if math.hypot(a2[0] - cx, a2[1] - cy) < 150)
+                    if calles_t and azar.random() < min(0.5, torres * 0.07):
+                        edif.append((q, azar.choice([9.9, 13, 16.1, 19.2, 25.4, 31.6]), 0))
+                        continue
                     alto = azar.choice([3.3, 3.5, 3.8, 4.2, 6.6] if calles_t else [3.2, 3.5])
                     # frente: centro, giro cuyo -Z local mira a la calle
                     casas.append((ox + ux * fr / 2 + vx * fo / 2, oy + uy * fr / 2 + vy * fo / 2, fr, fo, math.atan2(vx, vy), alto, azar.randrange(1000)))
@@ -486,6 +498,14 @@ def armar(tr):
                 x, y = azar.uniform(min(xs), max(xs)), azar.uniform(min(ys), max(ys))
                 if dentro(x, y, q) and ancho / 2 + 4 < dist_ruta(x, y) < 120 and suelto(x, y, 3):
                     arboles.append((x, y, azar.choice([0, 0, 2])))
+        for i in range(0, len(eje) - 1, 3):  # fondos de manzana, costanera y bordes del ejido: árboles sueltos
+            dx, dy = eje[i + 1] - eje[i]
+            L = math.hypot(dx, dy)
+            for lado in (1, -1):
+                r = lado * (ancho / 2 + 6 + azar.random() ** 1.5 * 70)
+                x, y = eje[i][0] - dy / L * r, eje[i][1] + dx / L * r
+                if azar.random() < 0.5 and dist_ruta(x, y) > ancho / 2 + 5 and red.cerca(x, y, 40)[0] > 14 and suelto(x, y, 4):
+                    arboles.append((x, y, azar.choice([0, 2, 2, 1])))
     else:
         monte = tr["zona"] != "pico"
         for i in range(0, len(eje) - 1, 1):
@@ -532,7 +552,7 @@ def armar(tr):
     curva = np.abs(np.diff(dirs)) / 3
     radio = 1 / max(float(np.percentile(curva, 99.9)), 1e-6)
     assert np.isfinite(eje).all() and saltos.max() < 6, f"{tr['id']}: hueco de {saltos.max():.1f} m"
-    assert (900 if circ else 1500 if calles_t else 3500) < largo < (9000 if not cerrado else 6000), f"{tr['id']}: largo {largo:.0f}"
+    assert (900 if circ else 1500 if calles_t else 3500) < largo < (9000 if not cerrado else 11500), f"{tr['id']}: largo {largo:.0f}"
     assert radio > 6, f"{tr['id']}: radio mínimo {radio:.1f}"
     print(f"{tr['id']:12} {largo:6.0f} m  radio {radio:5.1f}  giros {int((np.abs(dirs[8:] - dirs[:-8]) > 0.9).sum() / 8):3}  casas {len(casas)}  edif {len(edif)}  "
           f"árboles {len(arboles)}  calles {len(calles)}  desnivel {alt.max() - base:.0f} m  tierra {sum(p[1] for p in pega) / len(pega):.0%}", flush=True)
@@ -547,7 +567,10 @@ def armar(tr):
 
 if __name__ == "__main__":
     datos = [armar(t) for t in TRAMOS if len(sys.argv) < 3 or t["id"] in sys.argv[2:]]
-    if len(sys.argv) < 3:
+    if len(sys.argv) >= 3:  # con ids: se rehacen solo esos y el resto queda como estaba
+        nuevos = {d["id"]: d for d in datos}
+        datos = [nuevos.get(d["id"], d) for d in json.loads(SALIDA.read_text(encoding="utf-8").split("window.TRAMOS=", 1)[1].rstrip().rstrip(";"))]
+    if datos:
         SALIDA.write_text("/* Calles: colaboradores de OpenStreetMap (ODbL). Relieve: Terrain Tiles (Mapzen/AWS). Generado por datos/armar_tramos.py */\nwindow.TRAMOS="
                           + json.dumps(datos, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
         print(SALIDA.stat().st_size // 1024, "KB")

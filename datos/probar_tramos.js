@@ -3,8 +3,9 @@ const fs = require('fs'), path = require('path'), raiz = path.join(__dirname, '.
 globalThis.window = globalThis;
 for (const f of ['lib/three.js', 'lapiz.js', 'mundo.js', 'manejo.js', 'tramos.js']) (0, eval)(fs.readFileSync(path.join(raiz, f), 'utf8'));
 const { trazarPista } = window.Mundo, M = window.Manejo, assert = require('assert');
+// argumento opcional: id de la festividad
 for (const t of window.TRAMOS) {
-  const p = trazarPista(t), ideal = M.lineaIdeal(p), a = M.nuevoAuto(p, p.cerrado ? 0 : 4, 0), meta = p.cerrado ? p.largo : (p.n - 14) * 3;
+  const p = trazarPista(t, process.argv[2] || ''), ideal = M.lineaIdeal(p), a = M.nuevoAuto(p, p.cerrado ? 0 : 4, 0), meta = p.cerrado ? p.largo : (p.n - 14) * 3;
   let s = 0, golpes = 0, fuera = 0, vmax = 0, aire = 0, quieto = 0;
   while (s < 600 && (a.avance || 0) < meta) {
     for (let k = 0; k < 2; k++) M.paso(a, M.piloto(a, p, ideal, 1), p);
