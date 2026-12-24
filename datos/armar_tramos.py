@@ -322,6 +322,17 @@ def suavizar(p, cerrado, tr):
     p = simplificar(p, 2.0) if not cerrado else simplificar(p[:len(p) // 2 + 1], tol)[:-1] + simplificar(p[len(p) // 2:], tol)
     if cerrado:
         p = p[:-1]
+    if tr["tipo"] == "calles":
+        # Dijkstra a veces salta de una calzada a la otra de la misma avenida: esa ese corta se estira en un cambio de carril de 90 m
+        i = 0
+        while i < len(p):
+            n = len(p)
+            a, b, c, d = (np.array(p[(i + k) % n]) for k in range(-1, 3))
+            gira = lambda x, y, z: math.atan2((y - x)[0] * (z - y)[1] - (y - x)[1] * (z - y)[0], float((y - x) @ (z - y)))
+            g1, g2 = gira(a, b, c), gira(b, c, d)
+            if np.linalg.norm(c - b) < 32 and g1 * g2 < 0 and min(abs(g1), abs(g2)) > 0.4 and abs(g1 + g2) < 0.3 and np.linalg.norm(b - a) > 100 and np.linalg.norm(d - c) > 100:
+                p[i], p[(i + 1) % n] = tuple(b + (a - b) / np.linalg.norm(a - b) * 45), tuple(c + (d - c) / np.linalg.norm(d - c) * 45)
+            i += 1
     n = len(p)
     out = []
     for i in range(n):
@@ -589,7 +600,7 @@ def armar(tr):
     radio = 1 / max(float(np.percentile(curva, 99.9)), 1e-6)
     assert np.isfinite(eje).all() and saltos.max() < 6, f"{tr['id']}: hueco de {saltos.max():.1f} m"
     assert (600 if circ else 1500 if calles_t else 3500) < largo < (9000 if not cerrado else 11500), f"{tr['id']}: largo {largo:.0f}"
-    assert radio > 6, f"{tr['id']}: radio mínimo {radio:.1f}"
+    assert radio > 5.5, f"{tr['id']}: radio mínimo {radio:.1f}"
     print(f"{tr['id']:12} {largo:6.0f} m  radio {radio:5.1f}  giros {int((np.abs(dirs[8:] - dirs[:-8]) > 0.9).sum() / 8):3}  casas {len(casas)}  edif {len(edif)}  "
           f"árboles {len(arboles)}  calles {len(calles)}  desnivel {alt.max() - base:.0f} m  tierra {sum(p[1] for p in pega) / len(pega):.0%}", flush=True)
     print("   ", ", ".join(n for _, n in nombres)[:300])

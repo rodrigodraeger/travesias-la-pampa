@@ -23,7 +23,7 @@ function moverPolvo(dt) { polvo.forEach((p, i) => { let e = 0; if (p.v > 0) { p.
 let estado = 'menu', tramo, pista, mundo, ideal, autos = [], t = 0, reloj = 0, cuenta = 0, camara = 0, orden = [], llegada = [], jug = 1, marcador = [0, 0], limite = 0, cierre = 0, fiesta = '';
 let modo = 'uno', turnos = null, quien = 0, comp = null, nivel = 1, serie = '', nombres = [], autoTipo = [0, 0], ref = 0, fantasma = null, panelT = 0;
 // f: cuánto más que el tiempo de referencia tardan los rivales cuando corren aparte, en los tramos abiertos
-const NIVELES = [{ nombre: 'Tranqui: frena sola antes de las curvas y los rivales van despacio', riv: .9, f: [1.25, 1.33, 1.42] }, { nombre: 'Normal', riv: 1, f: [1.09, 1.15, 1.22] }, { nombre: 'Bravo: rivales a fondo', riv: 1.035, f: [1, 1.045, 1.1] }];
+const NIVELES = [{ nombre: 'Tranqui: frena sola y los rivales van despacio', riv: .9, f: [1.25, 1.33, 1.42] }, { nombre: 'Normal', riv: 1, f: [1.09, 1.15, 1.22] }, { nombre: 'Bravo: rivales a fondo', riv: 1.035, f: [1, 1.045, 1.1] }];
 const ORD = ['primero', 'segundo', 'tercero', 'cuarto'], PUNTOS = [10, 7, 5, 3], quieto = () => estado === 'menu' || estado === 'espera', esc = q => String(q).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
 const nv = () => quieto() ? 1 : jug, nombreDe = k => k >= jug ? RIVALES[k].nombre : turnos ? turnos[quien] : nombres[k] || (jug === 2 ? 'Jugador ' + (k + 1) : 'Vos'); // jug: cuántas personas manejan a la vez; son los primeros autos
 let guardado = {}; try { guardado = JSON.parse(localStorage.getItem('travesias2')) || {}; } catch { /* sin almacenamiento, se juega igual */ }
@@ -40,7 +40,7 @@ function cargar(id) {
 function formar() {
   const cuantos = pista.cerrado && !turnos ? 4 : jug, i0 = pista.cerrado ? pista.n - 5 : 4;
   autos = Array.from({ length: cuantos }, (_, k) => {
-    const puesto = k < jug ? cuantos - 1 - k : k - jug, a = M.nuevoAuto(pista, i0 - Math.floor(puesto / 2) * 2, cuantos === 1 ? 0 : puesto % 2 ? 2.2 : -2.2); // quienes juegan largan al fondo
+    const puesto = k < jug ? cuantos - 1 - k : k - jug, a = M.nuevoAuto(pista, i0 - Math.floor(puesto / 2) * 3, cuantos === 1 ? 0 : puesto % 2 ? 2.2 : -2.2); // quienes juegan largan al fondo
     if (pista.cerrado) a.vuelta = -1; a.k = k; a.nivel = k < jug ? 1 : (jug === 2 ? [.97, .93] : [.985, .955, .92])[k - jug] * NIVELES[nivel].riv; a.tipo = M.AUTOS[k < jug ? autoTipo[turnos ? 0 : k] : 0]; a.traza = []; a.desvio = [0, .5, -.6, .3][k];
     M.ubicar(a, pista); a.y = pista.altura(a.x, a.z); a.fin = 0; a.vMax = 0; a.parciales = []; a.aviso = null; return a;
   });
@@ -341,7 +341,7 @@ $('#lista').addEventListener('click', e => { const b = e.target.closest('button'
 $('#locs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.dataset.loc === tramo.loc) return; elegir(TRAMOS.find(q => q.loc === b.dataset.loc).id); $(`#locs [aria-pressed=true]`).focus(); });
 const opciones = (q, l) => $(q).innerHTML = l.map((x, i) => `<option value="${x.id ?? i}">${x.nombre}</option>`).join('');
 opciones('#fiesta', FIESTAS); opciones('#nivel', NIVELES); for (const q of ['#auto', '#auto2']) opciones(q, M.AUTOS.map(x => ({ nombre: `${x.nombre}: ${x.nota.toLowerCase()}` })));
-opciones('#serie', [{ id: '', nombre: 'Solo este tramo' }, { id: 'loc', nombre: 'Los tramos de la localidad' }, { id: 'calles', nombre: 'Las calles de todas las localidades' }, { id: 'travesia', nombre: 'La tierra de todas las localidades' }, { id: 'circuito', nombre: 'Todos los circuitos' }, { id: 'todo', nombre: 'Todos los tramos' }]);
+opciones('#serie', [{ id: '', nombre: 'Solo este tramo' }, { id: 'loc', nombre: 'Los tramos de la localidad' }, { id: 'calles', nombre: 'Las calles de todas las localidades' }, { id: 'travesia', nombre: 'La tierra de todas las localidades' }, { id: 'circuito', nombre: 'Todos los circuitos' }, { id: 'todo', nombre: 'Vuelta a La Pampa: todos los tramos' }]);
 $('#fiesta').addEventListener('change', e => { fiesta = e.target.value; cargar(tramo.id); listar(); });
 $('#nivel').addEventListener('change', e => { nivel = +e.target.value; formar(); listar(); recordar(); }); $('#serie').addEventListener('change', e => { serie = e.target.value; listar(); recordar(); });
 for (const [q, k] of [['#auto', 0], ['#auto2', 1]]) $(q).addEventListener('change', e => { autoTipo[k] = +e.target.value; formar(); listar(); recordar(); });

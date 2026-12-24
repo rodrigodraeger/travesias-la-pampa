@@ -1,14 +1,24 @@
 # Travesías La Pampa
 
-Juego de carreras en 3D dibujado a lápiz de color, sobre calles, caminos de tierra y circuitos reales de Santa Rosa, General Pico, Toay y General Acha.
+Juego de carreras en 3D dibujado a lápiz de color, sobre calles, caminos de tierra y circuitos reales de diez localidades: Santa Rosa, General Pico, Toay, General Acha, Realicó, Victorica, Intendente Alvear, Eduardo Castex, 25 de Mayo y Macachín.
 
 Se juega en el navegador. No necesita instalación ni conexión: alcanza con abrir `index.html`.
 
 ## Tramos
 
-Cada localidad tiene tres: un recorrido por las calles con rivales, una travesía de tierra contra reloj y el circuito de la localidad con rivales. Los circuitos son los que figuran en OpenStreetMap, entre ellos el Autódromo Provincia de La Pampa, en Toay.
+Son 28. Cada localidad tiene un recorrido por las calles con rivales y una travesía de tierra contra reloj; ocho tienen además su circuito, con rivales. Realicó y Victorica no tienen circuito en el mapa. Los circuitos son los que figuran en OpenStreetMap, entre ellos el Autódromo Provincia de La Pampa, en Toay.
 
 Los recorridos por las calles son de una vuelta larga. El de Santa Rosa sale del centro por la avenida San Martín Oeste, cruza la Circunvalación, rodea la laguna Don Tomás por la costanera y vuelve por la avenida Uruguay entre los edificios.
+
+## Modos
+
+Una persona corre contra tres rivales (El Ñandú, El Puma y La Liebre) o, en la tierra, contra el reloj. Cada tramo tiene tiempos de medalla de oro, plata y bronce, guarda la mejor marca y la muestra en carrera como un auto gris con una M.
+
+Dos personas corren a la vez con la pantalla partida. El torneo por turnos admite hasta ocho nombres: cada cual corre el mismo tramo y gana la menor suma de tiempos.
+
+Se puede correr un tramo suelto, la copa de una localidad, la copa de un tipo de tramo o todos los tramos seguidos. En las copas con rivales se suman 10, 7, 5 y 3 puntos por carrera.
+
+Hay tres autos (cupé, compacto y camioneta) y tres dificultades. En Tranqui el auto frena solo antes de las curvas.
 
 ## Festividades
 
@@ -25,7 +35,11 @@ Dos personas en el mismo teclado, con la pantalla partida:
 | Jugador 1 | W A S D | Espacio | R |
 | Jugador 2 | Flechas | Enter | Retroceso |
 
-C cambia la cámara, M apaga el sonido y Esc pausa. En teléfono aparecen botones en pantalla para una persona.
+C cambia la cámara, M apaga el sonido, F pone la pantalla completa y Esc pausa.
+
+Con mando: palanca para doblar, gatillos para acelerar y frenar, X freno de mano, Y volver al camino y Start pausa. Con dos mandos, uno por persona; con uno solo de a dos, lo usa el jugador 2.
+
+En teléfono aparecen botones en pantalla para una persona.
 
 ## Datos
 
