@@ -12,14 +12,22 @@ const escena = new T.Scene(), vistas = [0, 1].map(() => ({ cam: new T.Perspectiv
 const modelos = RIVALES.map((r, i) => { const m = hacerAuto(lapiz.matObjeto, r.color, r.n, at.num[i]); m.grupo.rotation.order = 'YXZ'; escena.add(m.grupo); return m; });
 
 /* polvo: globos de tinta que crecen y se achican */
-const NP = 170, polvo = [], gp = new Malla(); for (const [x, y, z, s] of [[0, 0, 0, .8], [.55, .1, .3, .5], [-.5, .05, -.35, .55], [.05, .45, -.2, .5], [-.2, .1, .6, .45]]) gp.bola(x, y, z, s, s * .92, s, [1, 1, 1], .4, null, 2); gp.aplanar();
-const mp = new T.InstancedMesh(gp.geo(), lapiz.matMundo, NP); mp.frustumCulled = false; for (let i = 0; i < NP; i++) { polvo.push({ v: 0 }); mp.setColorAt(i, new T.Color(1, 1, 1)); } escena.add(mp);
+const NP = 170, polvo = [], gp = new Malla(); for (const [x, y, z, s] of [[0, 0, 0, .8], [.55, .1, .3, .5], [-.5, .05, -.35, .55], [.05, .45, -.2, .5], [-.2, .1, .6, .45]]) gp.bola(x, y, z, s, s * .92, s, [1, 1, 1], 1.4, null, 2); gp.aplanar();
+const mp = new T.InstancedMesh(gp.geo(), lapiz.matMundo, NP); mp.frustumCulled = false; for (let i = 0; i < NP; i++) { polvo.push({ v: 0 }); mp.setColorAt(i, new T.Color(1, 1, 1)); } mp.count = 0; escena.add(mp); escena.matrixAutoUpdate = false; // la escena y el mundo no se mueven: sin esto se recalculan todas las matrices en cada pasada
 let ip = 0; const cT = new T.Color(...hex('#E2C391')), cH = new T.Color(...hex('#E4E8EC')), cP = new T.Color(...hex('#CBCB7C'));
-function soplar(a, tipo) { const p = polvo[ip]; mp.setColorAt(ip, tipo); mp.instanceColor.needsUpdate = true; ip = (ip + 1) % NP; const s = Math.random() < .5 ? .75 : -.75, c = Math.cos(a.th), n = Math.sin(a.th); Object.assign(p, { v: 1, d: .7 + Math.random() * .5, x: a.x - c * 1.5 - n * s, y: a.y + .2, z: a.z - n * 1.5 + c * s, vx: a.vx * .18 + (Math.random() - .5) * 1.6, vz: a.vz * .18 + (Math.random() - .5) * 1.6, r: .22 + Math.random() * .3, vy: 0 }); }
+function soplar(a, tipo) { const p = polvo[ip]; ip = (ip + 1) % NP; const s = Math.random() < .5 ? .75 : -.75, c = Math.cos(a.th), n = Math.sin(a.th); Object.assign(p, { v: 1, color: tipo, giro: Math.random() * 6.3, d: .7 + Math.random() * .5, x: a.x - c * 1.5 - n * s, y: a.y + .2, z: a.z - n * 1.5 + c * s, vx: a.vx * .18 + (Math.random() - .5) * 1.6, vz: a.vz * .18 + (Math.random() - .5) * 1.6, r: .22 + Math.random() * .3, vy: 0 }); }
 const FESTEJO = ['#D0202A', '#F7C928', '#1E5FA8', '#2E9B57', '#F6F8F8'].map(q => new T.Color(...hex(q)));
-function globo() { const a = autos[ganador], w = Math.random() * 6.3, r = 3 + Math.random() * 4, p = polvo[ip]; mp.setColorAt(ip, FESTEJO[ip % 5]); mp.instanceColor.needsUpdate = true; ip = (ip + 1) % NP; Object.assign(p, { v: 1, d: 3.5, x: a.x + Math.cos(w) * r, y: a.y, z: a.z + Math.sin(w) * r, vx: .3, vz: .2, vy: 1.6, r: .2 + Math.random() * .16 }); }
-const m4 = new T.Matrix4(), q0 = new T.Quaternion(), v3 = new T.Vector3(), e3 = new T.Vector3();
-function moverPolvo(dt) { polvo.forEach((p, i) => { let e = 0; if (p.v > 0) { p.v -= dt / p.d; p.x += p.vx * dt; p.z += p.vz * dt; p.y += dt * (p.vy || .7); const k = 1 - p.v; e = p.r * (1 + k * (p.vy ? .5 : 2)) * Math.min(1, p.v * 3.5); let d = 1e9; for (let j = 0; j < nv(); j++) d = Math.min(d, Math.hypot(p.x - vistas[j].cam.position.x, p.z - vistas[j].cam.position.z)); e *= lim((d - 2.4) / 2.4, 0, 1); if (e < .2 && k > .3) e = 0; } m4.compose(v3.set(p.x || 0, p.y || -50, p.z || 0), q0, e3.setScalar(Math.max(e, .0001))); mp.setMatrixAt(i, m4); }); mp.instanceMatrix.needsUpdate = true; }
+function globo() { const a = autos[ganador], w = Math.random() * 6.3, r = 3 + Math.random() * 4, p = polvo[ip]; ip = (ip + 1) % NP; Object.assign(p, { v: 1, color: FESTEJO[ip % 5], giro: Math.random() * 6.3, d: 3.5, x: a.x + Math.cos(w) * r, y: a.y, z: a.z + Math.sin(w) * r, vx: .3, vz: .2, vy: 1.6, r: .2 + Math.random() * .16 }); }
+const m4 = new T.Matrix4(), q0 = new T.Quaternion(), eY = new T.Vector3(0, 1, 0), v3 = new T.Vector3(), e3 = new T.Vector3();
+function moverPolvo(dt) {
+  let n = 0; // los que están vivos van adelante, así la placa no dibuja los demás
+  for (const p of polvo) {
+    if (p.v <= 0) continue; p.v -= dt / p.d; p.x += p.vx * dt; p.z += p.vz * dt; p.y += dt * (p.vy || .7); const k = 1 - p.v; let e = p.r * (1 + k * (p.vy ? .5 : 2)) * Math.min(1, p.v * 3.5), d = 1e9;
+    for (let j = 0; j < nv(); j++) d = Math.min(d, Math.hypot(p.x - vistas[j].cam.position.x, p.z - vistas[j].cam.position.z)); e *= lim((d - 2.4) / 2.4, 0, 1); if (e < .01 || e < .2 && k > .3) continue;
+    mp.setMatrixAt(n, m4.compose(v3.set(p.x, p.y, p.z), q0.setFromAxisAngle(eY, p.giro), e3.setScalar(e))); mp.setColorAt(n++, p.color);
+  }
+  mp.count = n; mp.instanceMatrix.needsUpdate = mp.instanceColor.needsUpdate = true;
+}
 
 /* huellas de goma: dos tiras oscuras por auto que quedan en el asfalto; llevan el mismo número de objeto que la calle, así no se les dibuja contorno */
 const NH = 900, gh = new T.BufferGeometry(), llena = (n, v) => new T.Float32BufferAttribute(Float32Array.from({ length: NH * 4 * n }, (_, i) => v[i % n]), n); let ih = 0;
@@ -442,7 +450,7 @@ function cuadro(dt) {
   for (const a of autos) marcha(a, estado === 'pausa' ? 0 : dt); sonido.mover(anda);
   for (let j = 0; j < nv(); j++) {
     const V = vistas[j], a = autos[j], D = a.d; V.vel += (lim(Math.abs(a.vf) / 48, 0, 1) - V.vel) * Math.min(1, dt * 4);
-    for (const o of mundo.grupo.children) if (o.userData.menudo) o.visible = o.boundingSphere.center.distanceTo(V.cam.position) < 360;
+    mundo.recortar(V.cam.position);
     despejar(j); lapiz.dibujar(escena, V.cam, v3.set(D.x + Math.cos(D.th) * lejos, D.y, D.z + Math.sin(D.th) * lejos), t, estado === 'corriendo' ? V.vel : 0, V.rect);
   }
   tableroDibujar(dt);

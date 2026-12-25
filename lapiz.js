@@ -69,7 +69,8 @@ void main(){
   mat4 m = modelMatrix; vC = aColor; vId = aId;
   #ifdef USE_INSTANCING
     m = m * instanceMatrix;
-    float h = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898,78.233))) * 43758.5453);
+    // el matiz sale del lugar; en lo que se mueve (aId pasa de 1) sale de su giro, que no cambia: si no, titila en cada cuadro
+    float h = aId > 1. ? fract(atan(instanceMatrix[0].z, instanceMatrix[0].x) * 5.) : fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898,78.233))) * 43758.5453);
     vC *= .86 + .28 * h; vC.r *= .92 + .16 * fract(h * 7.); vId = fract(aId + h);
   #endif
   #ifdef USE_INSTANCING_COLOR

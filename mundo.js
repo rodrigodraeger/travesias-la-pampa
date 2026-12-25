@@ -178,7 +178,7 @@ function construir(pista, mat) {
   const red = new Red(30); for (const [w, s, p] of t.calles) { const q = pares(p); for (let i = 1; i < q.length; i++) red.poner(q[i - 1], q[i], [w / 2, s]); }
   const guia = new Red(60); for (let i = 0; i < n - (cerrado ? 0 : 1); i++) guia.poner(eje[i], eje[en(i + 1)], [0, i]);
   const lejos = new Red(400); for (let i = 0; i < n - 8; i += 8) lejos.poner(eje[i], eje[i + 8], [0, i]);
-  const trozos = new Map(), M = (x, z) => { const q = Math.floor(x / 170) + ',' + Math.floor(z / 170); if (!trozos.has(q)) trozos.set(q, new Malla()); return trozos.get(q); };
+  const trozos = new Map(), M = (x, z) => { const q = Math.floor(x / 340) + ',' + Math.floor(z / 340); if (!trozos.has(q)) trozos.set(q, new Malla()); return trozos.get(q); };
   const lado = (i, d) => { const e = Math.floor(i), f = (i - e) * 3, p = eje[en(e)], v = tan[en(e)]; return [p[0] - v[1] * d + v[0] * f, p[1] + v[0] * d + v[1] * f]; }; // d positivo: a la derecha
   const P = (x, z, y = 0) => [x, altura(x, z) + y, z];
   const at = new Atlas();
@@ -348,7 +348,8 @@ function construir(pista, mat) {
   }
 
   /* ---- especies repetidas ---- */
-  const arbol = (f) => { const m = new Malla(); f(m, azarCon(91)); return m.geo(); };
+  // cada especie va con todo el detalle cerca y con bolas de 20 caras lejos, donde mide pocos puntos
+  const arbol = f => [1, 0].map(det => { const m = new Malla(), bola = m.bola; if (!det) m.bola = function (...q) { q[9] = 0; bola.apply(this, q); }; f(m, azarCon(91)); return m.geo(); });
   const TR = hex('#7A5A40'), geos = [
     arbol((m, a) => { m.tubo([0, -.3, 0], [0, 2.4, 0], .16, .11, 6, TR, .1); const v = hex('#6FB04A'), w = hex('#8CC653'); m.bola(0, 3.6, 0, 1.6, 1.45, 1.6, v, .3, a); m.bola(.8, 3.1, .5, 1.05, .9, 1.05, w, .45, a); m.bola(-.75, 3.3, -.5, 1, .95, 1, w, .6, a); }),
     arbol((m, a) => { const o = hex('#5E4A3A'); m.tubo([0, -.4, 0], [.3, 1.7, .1], .34, .24, 6, o, .1); m.tubo([.3, 1.6, .1], [1.7, 3.2, .5], .2, .1, 5, o, .1); m.tubo([.3, 1.6, .1], [-1.5, 3, -.4], .2, .1, 5, o, .1); m.tubo([.3, 1.6, .1], [.1, 3.3, -1.2], .16, .08, 5, o, .1); const v = hex('#7E9A45'), w = hex('#99AE55'); m.bola(.2, 3.9, 0, 2.6, 1, 2.3, v, .3, a); m.bola(2.1, 3.4, .7, 1.6, .75, 1.5, w, .45, a); m.bola(-1.9, 3.3, -.5, 1.7, .8, 1.5, w, .6, a); m.bola(.1, 3.5, -1.9, 1.4, .7, 1.2, v, .75, a); }),
@@ -358,8 +359,8 @@ function construir(pista, mat) {
     arbol(m => { m.tubo([0, 0, 0], [0, .85, 0], .15, .2, 5, hex('#3F5F9E'), .2); m.tubo([0, .8, 0], [0, 1.45, 0], .25, .2, 6, [1, 1, 1], .4, [1, 1, 1]); m.bola(0, 1.66, 0, .16, .19, .16, hex('#D9A27E'), .6); m.bola(0, 1.75, -.02, .18, .14, .18, hex('#3A2C24'), .7); m.tubo([.24, 1.35, 0], [.42, 1.75, .1], .06, .05, 4, [1, 1, 1], .4); m.tubo([-.24, 1.35, 0], [-.36, .9, .1], .06, .05, 4, [1, 1, 1], .4); }),
     arbol(m => { const b = hex('#A5523A'), k = hex('#F4F1EC'); m.caja(0, .62, 0, 1.7, .75, .68, 0, b, .2); m.caja(1.05, .95, 0, .55, .42, .36, 0, k, .4); m.caja(.82, .78, 0, .4, .5, .4, 0, b, .2); for (const [x, z] of [[-.7, -.24], [-.7, .24], [.65, -.24], [.65, .24]]) m.caja(x, -.05, z, .15, .72, .15, 0, k, .6); m.tubo([-.86, 1.3, 0], [-1, .6, 0], .04, .05, 4, b, .2); }),
   ];
-  const lotes = new Map(), q4 = new T.Quaternion(), eY = new T.Vector3(0, 1, 0);
-  const planta = (k, x, z, e, gi = r() * TAU, tinte) => { const c = k + '|' + Math.floor(x / 260) + ',' + Math.floor(z / 260); if (!lotes.has(c)) lotes.set(c, []); lotes.get(c).push([new T.Matrix4().compose(new T.Vector3(x, altura(x, z), z), q4.setFromAxisAngle(eY, gi).clone(), new T.Vector3(e, e * (.88 + r() * .24), e)), tinte]); };
+  const CELDA = 390, lotes = new Map(), q4 = new T.Quaternion(), eY = new T.Vector3(0, 1, 0);
+  const planta = (k, x, z, e, gi = r() * TAU, tinte) => { const c = k + '|' + Math.floor(x / CELDA) + ',' + Math.floor(z / CELDA); if (!lotes.has(c)) lotes.set(c, []); lotes.get(c).push([new T.Matrix4().compose(new T.Vector3(x, altura(x, z), z), q4.setFromAxisAngle(eY, gi).clone(), new T.Vector3(e, e * (.88 + r() * .24), e)), tinte]); };
   // puestos y arbolitos de la festividad: se reservan antes de plantar, así ningún árbol les crece adentro
   const puestos = [], tapado = new Set(), polis = F.id && cerrado ? t.edif.map(e => pares(e[2])) : [];
   const construido = (x, z) => polis.some(q => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > z) !== (q[j][1] > z) && x < (q[j][0] - q[i][0]) * (z - q[i][1]) / (q[j][1] - q[i][1]) + q[i][0]) c = !c; return c; })
@@ -383,7 +384,7 @@ function construir(pista, mat) {
       for (let f = 0; f < 6; f++) { m.quad(v(i, f * 1.1, f * .6), v(i + 1, f * 1.1, f * .6), v(i + 1, f * 1.1, f * .6 + .6), v(i, f * 1.1, f * .6 + .6), C.gris, idT); m.quad(v(i, f * 1.1, f * .6 + .6), v(i + 1, f * 1.1, f * .6 + .6), v(i + 1, f * 1.1 + 1.1, f * .6 + .6), v(i, f * 1.1 + 1.1, f * .6 + .6), C.cordon, idT + .003); }
       m.quad(v(i, 6.6, -.3), v(i + 1, 6.6, -.3), v(i + 1, 6.6, 6.6), v(i, 6.6, 6.6), C.chapa, idT + .006); m.quad(v(i, 6.6, 6.6), v(i + 1, 6.6, 6.6), v(i + 1, .4, 7.5), v(i, .4, 7.5), C.rojo, idT + .009);
       if ((i - n) % 8 === 0) { const p = lado(i, -(L + .5)); m.tubo([p[0], y, p[1]], [p[0], y + 7.45, p[1]], .09, .09, 5, C.negro, .23); }
-      for (let f = 0; f < 6; f++) for (let k = 0; k < 2; k++) if (r() < .72) { const p = lado(i + (k + r()) / 2, -(L + f * 1.1 + .55)), e = .9 + r() * .15; const c = '5|' + Math.floor(p[0] / 260) + ',' + Math.floor(p[1] / 260); if (!lotes.has(c)) lotes.set(c, []); lotes.get(c).push([new T.Matrix4().compose(new T.Vector3(p[0], y + f * .6 + .6, p[1]), q4.setFromAxisAngle(eY, Math.atan2(-tan[en(i)][1], tan[en(i)][0])).clone(), new T.Vector3(e, e, e)), ROPA[Math.floor(r() * ROPA.length)]]); }
+      for (let f = 0; f < 6; f++) for (let k = 0; k < 2; k++) if (r() < .72) { const p = lado(i + (k + r()) / 2, -(L + f * 1.1 + .55)), e = .9 + r() * .15; const c = '5|' + Math.floor(p[0] / CELDA) + ',' + Math.floor(p[1] / CELDA); if (!lotes.has(c)) lotes.set(c, []); lotes.get(c).push([new T.Matrix4().compose(new T.Vector3(p[0], y + f * .6 + .6, p[1]), q4.setFromAxisAngle(eY, Math.atan2(-tan[en(i)][1], tan[en(i)][0])).clone(), new T.Vector3(e, e, e)), ROPA[Math.floor(r() * ROPA.length)]]); }
     }
     for (let i = n - 34, k = 0; i < n + 20; i += 2, k++) { const p = lado(i + 1, pista.limD[en(i)] + 6), y = altura(...p) - .3, m = M(...p); m.caja(p[0], y, p[1], 6.1, 3.5, 7, rumbo(i + 1), PAREDES[k % 3 ? 0 : 6], idB, C.gris); m.caja(p[0], y + 3.5, p[1], 6.1, .5, 7.6, rumbo(i + 1), k & 1 ? C.rojo : C.azul, idB + .004); const f = lado(i + 1, pista.limD[en(i)] + 2.48); m.caja(f[0], y + .3, f[1], 4.4, 2.5, .08, rumbo(i + 1), C.negro, idB + .008); }
     const p = lado(n + 23, pista.limD[en(n + 23)] + 7), y = altura(...p) - .3, m = M(...p); m.caja(p[0], y, p[1], 6, 10.5, 6, rumbo(n + 23), PAREDES[0], nid(), C.gris); m.caja(p[0], y + 7.4, p[1], 6.3, 2.1, 6.3, rumbo(n + 23), hex('#4B6A8C'), nid()); m.caja(p[0], y + 10.5, p[1], 7.2, .4, 7.2, rumbo(n + 23), C.rojo, nid());
@@ -426,10 +427,13 @@ function construir(pista, mat) {
     }
   }
   for (const s of [1, -1]) { publico(cerrado ? 0 : 8, s, circuito ? 0 : 18); if (!cerrado) publico(n - 14, s, 16); }
+  // hasta dónde se dibuja cada especie, en metros al borde de su celda: pasto, arbustos, gente y vacas no se distinguen más allá
+  const especies = [], TOPE = [2600, 2600, 2600, 180, 700, 900, 900];
+  const recortar = cam => { for (const { im, le, k } of especies) { const s = im.boundingSphere, d = Math.max(0, s.center.distanceTo(cam) - s.radius); im.visible = d < 110; le.visible = !im.visible && d < TOPE[k]; } };
   for (const [c, v] of lotes) {
-    const k = +c.split('|')[0], im = new T.InstancedMesh(geos[k], mat, v.length); v.forEach(([m], i) => im.setMatrixAt(i, m));
+    const k = +c.split('|')[0], [im, le] = geos[k].map(g => new T.InstancedMesh(g, mat, v.length)); v.forEach(([m], i) => im.setMatrixAt(i, m));
     if (k === 5) v.forEach(([, q], i) => im.setColorAt(i, new T.Color(...q)));
-    im.computeBoundingSphere(); im.userData.menudo = k === 3; grupo.add(im);
+    im.computeBoundingSphere(); le.instanceMatrix = im.instanceMatrix; le.instanceColor = im.instanceColor; le.boundingSphere = im.boundingSphere; im.matrixAutoUpdate = le.matrixAutoUpdate = false; grupo.add(im, le); especies.push({ im, le, k });
   }
 
   /* molinos, tanques y silos */
@@ -444,7 +448,8 @@ function construir(pista, mat) {
   }
 
   for (const m of trozos.values()) { const e = new T.Mesh(m.geo(), mat); e.matrixAutoUpdate = false; grupo.add(e); }
-  return { grupo, atlas: at.textura(), ruedas, idAsf, soltar() { grupo.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.dispose) o.dispose(); }); } };
+  grupo.matrixAutoUpdate = false;
+  return { grupo, atlas: at.textura(), ruedas, idAsf, recortar, soltar() { grupo.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.dispose) o.dispose(); }); } };
 }
 
 /* ---- auto de rally ---- */
