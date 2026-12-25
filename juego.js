@@ -19,6 +19,20 @@ function soplar(a, tipo) { const p = polvo[ip]; mp.setColorAt(ip, tipo); mp.inst
 const m4 = new T.Matrix4(), q0 = new T.Quaternion(), v3 = new T.Vector3(), e3 = new T.Vector3();
 function moverPolvo(dt) { polvo.forEach((p, i) => { let e = 0; if (p.v > 0) { p.v -= dt / p.d; p.x += p.vx * dt; p.z += p.vz * dt; p.y += dt * .7; const k = 1 - p.v; e = p.r * (1 + k * 2) * Math.min(1, p.v * 3.5); let d = 1e9; for (let j = 0; j < nv(); j++) d = Math.min(d, Math.hypot(p.x - vistas[j].cam.position.x, p.z - vistas[j].cam.position.z)); e *= lim((d - 2.4) / 2.4, 0, 1); if (e < .2 && k > .3) e = 0; } m4.compose(v3.set(p.x || 0, p.y || -50, p.z || 0), q0, e3.setScalar(Math.max(e, .0001))); mp.setMatrixAt(i, m4); }); mp.instanceMatrix.needsUpdate = true; }
 
+/* huellas de goma: dos tiras oscuras por auto que quedan en el asfalto; llevan el mismo número de objeto que la calle, así no se les dibuja contorno */
+const NH = 900, gh = new T.BufferGeometry(), llena = (n, v) => new T.Float32BufferAttribute(Float32Array.from({ length: NH * 4 * n }, (_, i) => v[i % n]), n); let ih = 0;
+for (const [q, v] of [['position', [0, 0, 0]], ['normal', [0, 1, 0]], ['uv', Malla.blanco], ['aColor', hex('#5C606C')], ['aId', [0]]]) gh.setAttribute(q, llena(v.length, v)); gh.setIndex(Array.from({ length: NH * 6 }, (_, i) => (i / 6 | 0) * 4 + [0, 1, 2, 2, 1, 3][i % 6])); gh.setDrawRange(0, 0);
+const huellas = new T.Mesh(gh, lapiz.matMundo); huellas.frustumCulled = false; huellas.layers.set(2); for (const V of vistas) V.cam.layers.enable(2); escena.add(huellas); // la capa 2 no hace sombra
+function marcar(a) {
+  const on = a.patina > .3 && !a.tierra && !a.enAire && Math.abs(a.vf) > 1, c = Math.cos(a.th), s = Math.sin(a.th), h = a.huella ||= [];
+  [.8, -.8].forEach((l, q) => {
+    const x = a.x - c * 1.24 - s * l, z = a.z - s * 1.24 + c * l, u = h[q]; if (!on || !u) { h[q] = on ? { x, z } : null; return; }
+    const dx = x - u.x, dz = z - u.z, d = Math.hypot(dx, dz); if (d < .7) return; const nx = -dz / d * .1, nz = dx / d * .1, b = [[x - nx, z - nz], [x + nx, z + nz]];
+    [...(u.b || [[u.x - nx, u.z - nz], [u.x + nx, u.z + nz]]), ...b].forEach(([px, pz], i) => gh.attributes.position.setXYZ(ih % NH * 4 + i, px, pista.altura(px, pz) + .212, pz));
+    ih++; gh.setDrawRange(0, Math.min(ih, NH) * 6); gh.attributes.position.needsUpdate = true; h[q] = { x, z, b };
+  });
+}
+
 /* ---- estado ---- */
 let estado = 'menu', tramo, pista, mundo, ideal, autos = [], t = 0, reloj = 0, cuenta = 0, camara = 0, orden = [], llegada = [], jug = 1, marcador = [0, 0], limite = 0, cierre = 0, fiesta = '';
 let modo = 'uno', turnos = null, quien = 0, comp = null, nivel = 1, serie = '', nombres = [], autoTipo = [0, 0], ref = 0, fantasma = null, panelT = 0;
@@ -39,7 +53,7 @@ const posar = u => { for (const a of autos) for (const q in a.d) a.d[q] = a.p[q]
 function cargar(id) {
   if (mundo) { escena.remove(mundo.grupo); mundo.soltar(); }
   tramo = TRAMOS.find(q => q.id === id); pista = trazarPista(tramo, fiesta); ideal = M.lineaIdeal(pista); ref = M.tiempoRef(pista, ideal) * (pista.cerrado ? tramo.vueltas : 1); fantasma = guardado._traza?.[clave(id)] || null;
-  mundo = construir(pista, lapiz.matMundo); lapiz.atlas(mundo.atlas); escena.add(mundo.grupo); mapaChico = null; formar();
+  mundo = construir(pista, lapiz.matMundo); lapiz.atlas(mundo.atlas); escena.add(mundo.grupo); mapaChico = null; gh.attributes.aId.array.fill(mundo.idAsf); gh.attributes.aId.needsUpdate = true; formar();
 }
 function formar() {
   const cuantos = pista.cerrado && !turnos ? 4 : jug, i0 = pista.cerrado ? pista.n - 5 : 4;
@@ -48,7 +62,7 @@ function formar() {
     if (pista.cerrado) a.vuelta = -1; a.k = k; a.nivel = k < jug ? 1 : (jug === 2 ? [.97, .93] : [.985, .955, .92])[k - jug] * NIVELES[nivel].riv; a.tipo = M.AUTOS[k < jug ? autoTipo[turnos ? 0 : k] : 0]; a.traza = []; a.desvio = [0, .5, -.6, .3][k];
     M.ubicar(a, pista); a.y = pista.altura(a.x, a.z); a.fin = 0; a.vMax = 0; a.parciales = []; a.aviso = null; fijar(a); return a;
   });
-  modelos.forEach((m, k) => { m.grupo.visible = k < cuantos; const q = autos[k]?.tipo || M.AUTOS[0]; m.grupo.scale.setScalar(q.talle); m.caja.scale.y = q.alto; }); reloj = 0; llegada = []; orden = [...autos]; limite = 0; cierre = 0; polvo.forEach(p => p.v = 0); vestir(1); for (let j = 0; j < 2; j++) camarita(1, true, j);
+  modelos.forEach((m, k) => { m.grupo.visible = k < cuantos; const q = autos[k]?.tipo || M.AUTOS[0]; m.grupo.scale.setScalar(q.talle); m.caja.scale.y = q.alto; }); reloj = 0; llegada = []; orden = [...autos]; limite = 0; cierre = 0; polvo.forEach(p => p.v = 0); ih = 0; gh.setDrawRange(0, 0); vestir(1); for (let j = 0; j < 2; j++) camarita(1, true, j);
 }
 function largar() { sonido.arrancar(); $('#menu').hidden = $('#fin').hidden = true; document.body.classList.add('jugando'); document.activeElement?.blur(); formar(); estado = 'cuenta'; cuenta = 3.4; medir(); }
 function alMenu() { estado = 'menu'; comp = turnos = null; medir(); $('#fin').hidden = true; $('#menu').hidden = false; document.body.classList.remove('jugando'); formar(); listar(); }
@@ -142,7 +156,7 @@ document.querySelectorAll('#dedos div').forEach(z => {
 });
 $('#pausar').onclick = pausa; $('#volver').onclick = () => { if (estado === 'corriendo') volver(autos[0]); }; $('#largar').onclick = empezar; $('#fin-b').onclick = largar; $('#fin-c').onclick = alMenu;
 $('#fin-a').onclick = seguir;
-function volver(a) { const i = pista.en(a.i), b = M.nuevoAuto(pista, i, ideal.o[i]); Object.assign(a, { x: b.x, z: b.z, y: b.y, vy: 0, th: b.th, vx: 0, vz: 0, r: 0, giro: 0, hs: undefined, enAire: false }); a.quieto = 0; fijar(a); }
+function volver(a) { const i = pista.en(a.i), b = M.nuevoAuto(pista, i, ideal.o[i]); Object.assign(a, { x: b.x, z: b.z, y: b.y, vy: 0, th: b.th, vx: 0, vz: 0, r: 0, giro: 0, hs: undefined, enAire: false }); a.quieto = 0; a.huella = null; fijar(a); }
 
 /* ---- sonido: motor y piso, nada más ---- */
 const sonido = (() => {
@@ -219,7 +233,7 @@ function vestir(dt) {
     const vib = a.enAire ? 0 : (a.tierra ? .014 : .004) * Math.min(1, Math.abs(a.vf) / 20); if (a.volaba && !a.enAire) a.susV = -Math.min(1.1, a.golpe * .22); a.volaba = a.enAire; a.susV = (a.susV || 0) - ((a.sus || 0) * 230 + (a.susV || 0) * 15) * dt; a.sus = (a.sus || 0) + a.susV * dt;
     m.caja.rotation.set(a.rol, 0, a.cab); m.caja.position.y = Math.sin(t * 47 + k) * vib + (a.enAire ? .05 : lim(a.sus, -.1, .05));
     a.vr = (a.vr || 0) - a.vf * dt / .33; m.ruedas.forEach((r, i) => { r.eje.rotation.y = i < 2 ? -a.giro * .45 : 0; r.rueda.rotation.z = a.vr; r.eje.position.y = .33 + (a.enAire ? -.08 : Math.sin(t * 39 + i * 2) * vib); });
-    const on = Math.abs(a.vf) > 5 && !a.enAire; if (on && (estado !== 'menu') && Math.random() < dt * (a.tierra ? 20 + Math.abs(a.vf) * .9 : a.patina > .5 ? 30 : 0)) soplar(a, a.tierra ? (Math.abs(a.off) > pista.hw + .3 && pista.cerrado ? cP : cT) : cH);
+    if (estado !== 'menu') marcar(a); const on = Math.abs(a.vf) > 5 && !a.enAire; if (on && (estado !== 'menu') && Math.random() < dt * (a.tierra ? 20 + Math.abs(a.vf) * .9 : a.patina > .5 ? 30 : 0)) soplar(a, a.tierra ? (Math.abs(a.off) > pista.hw + .3 && pista.cerrado ? cP : cT) : cH);
     if (a.golpe > 1.5) { if (k < jug) vistas[k].temblor = Math.min(1, a.golpe / 9); for (let j = 0; j < 4; j++) soplar(a, a.tierra ? cT : cH); } a.golpe = 0;
   });
 }

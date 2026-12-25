@@ -444,7 +444,7 @@ function construir(pista, mat) {
   }
 
   for (const m of trozos.values()) { const e = new T.Mesh(m.geo(), mat); e.matrixAutoUpdate = false; grupo.add(e); }
-  return { grupo, atlas: at.textura(), ruedas, soltar() { grupo.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.dispose) o.dispose(); }); } };
+  return { grupo, atlas: at.textura(), ruedas, idAsf, soltar() { grupo.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.dispose) o.dispose(); }); } };
 }
 
 /* ---- auto de rally ---- */
