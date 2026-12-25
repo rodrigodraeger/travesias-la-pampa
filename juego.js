@@ -15,9 +15,11 @@ const modelos = RIVALES.map((r, i) => { const m = hacerAuto(lapiz.matObjeto, r.c
 const NP = 170, polvo = [], gp = new Malla(); for (const [x, y, z, s] of [[0, 0, 0, .8], [.55, .1, .3, .5], [-.5, .05, -.35, .55], [.05, .45, -.2, .5], [-.2, .1, .6, .45]]) gp.bola(x, y, z, s, s * .92, s, [1, 1, 1], .4, null, 2); gp.aplanar();
 const mp = new T.InstancedMesh(gp.geo(), lapiz.matMundo, NP); mp.frustumCulled = false; for (let i = 0; i < NP; i++) { polvo.push({ v: 0 }); mp.setColorAt(i, new T.Color(1, 1, 1)); } escena.add(mp);
 let ip = 0; const cT = new T.Color(...hex('#E2C391')), cH = new T.Color(...hex('#E4E8EC')), cP = new T.Color(...hex('#CBCB7C'));
-function soplar(a, tipo) { const p = polvo[ip]; mp.setColorAt(ip, tipo); mp.instanceColor.needsUpdate = true; ip = (ip + 1) % NP; const s = Math.random() < .5 ? .75 : -.75, c = Math.cos(a.th), n = Math.sin(a.th); Object.assign(p, { v: 1, d: .7 + Math.random() * .5, x: a.x - c * 1.5 - n * s, y: a.y + .2, z: a.z - n * 1.5 + c * s, vx: a.vx * .18 + (Math.random() - .5) * 1.6, vz: a.vz * .18 + (Math.random() - .5) * 1.6, r: .22 + Math.random() * .3 }); }
+function soplar(a, tipo) { const p = polvo[ip]; mp.setColorAt(ip, tipo); mp.instanceColor.needsUpdate = true; ip = (ip + 1) % NP; const s = Math.random() < .5 ? .75 : -.75, c = Math.cos(a.th), n = Math.sin(a.th); Object.assign(p, { v: 1, d: .7 + Math.random() * .5, x: a.x - c * 1.5 - n * s, y: a.y + .2, z: a.z - n * 1.5 + c * s, vx: a.vx * .18 + (Math.random() - .5) * 1.6, vz: a.vz * .18 + (Math.random() - .5) * 1.6, r: .22 + Math.random() * .3, vy: 0 }); }
+const FESTEJO = ['#D0202A', '#F7C928', '#1E5FA8', '#2E9B57', '#F6F8F8'].map(q => new T.Color(...hex(q)));
+function globo() { const a = autos[ganador], w = Math.random() * 6.3, r = 3 + Math.random() * 4, p = polvo[ip]; mp.setColorAt(ip, FESTEJO[ip % 5]); mp.instanceColor.needsUpdate = true; ip = (ip + 1) % NP; Object.assign(p, { v: 1, d: 3.5, x: a.x + Math.cos(w) * r, y: a.y, z: a.z + Math.sin(w) * r, vx: .3, vz: .2, vy: 1.6, r: .2 + Math.random() * .16 }); }
 const m4 = new T.Matrix4(), q0 = new T.Quaternion(), v3 = new T.Vector3(), e3 = new T.Vector3();
-function moverPolvo(dt) { polvo.forEach((p, i) => { let e = 0; if (p.v > 0) { p.v -= dt / p.d; p.x += p.vx * dt; p.z += p.vz * dt; p.y += dt * .7; const k = 1 - p.v; e = p.r * (1 + k * 2) * Math.min(1, p.v * 3.5); let d = 1e9; for (let j = 0; j < nv(); j++) d = Math.min(d, Math.hypot(p.x - vistas[j].cam.position.x, p.z - vistas[j].cam.position.z)); e *= lim((d - 2.4) / 2.4, 0, 1); if (e < .2 && k > .3) e = 0; } m4.compose(v3.set(p.x || 0, p.y || -50, p.z || 0), q0, e3.setScalar(Math.max(e, .0001))); mp.setMatrixAt(i, m4); }); mp.instanceMatrix.needsUpdate = true; }
+function moverPolvo(dt) { polvo.forEach((p, i) => { let e = 0; if (p.v > 0) { p.v -= dt / p.d; p.x += p.vx * dt; p.z += p.vz * dt; p.y += dt * (p.vy || .7); const k = 1 - p.v; e = p.r * (1 + k * (p.vy ? .5 : 2)) * Math.min(1, p.v * 3.5); let d = 1e9; for (let j = 0; j < nv(); j++) d = Math.min(d, Math.hypot(p.x - vistas[j].cam.position.x, p.z - vistas[j].cam.position.z)); e *= lim((d - 2.4) / 2.4, 0, 1); if (e < .2 && k > .3) e = 0; } m4.compose(v3.set(p.x || 0, p.y || -50, p.z || 0), q0, e3.setScalar(Math.max(e, .0001))); mp.setMatrixAt(i, m4); }); mp.instanceMatrix.needsUpdate = true; }
 
 /* huellas de goma: dos tiras oscuras por auto que quedan en el asfalto; llevan el mismo número de objeto que la calle, así no se les dibuja contorno */
 const NH = 900, gh = new T.BufferGeometry(), llena = (n, v) => new T.Float32BufferAttribute(Float32Array.from({ length: NH * 4 * n }, (_, i) => v[i % n]), n); let ih = 0;
@@ -35,16 +37,16 @@ function marcar(a) {
 
 /* ---- estado ---- */
 let estado = 'menu', tramo, pista, mundo, ideal, autos = [], t = 0, reloj = 0, cuenta = 0, camara = 0, orden = [], llegada = [], jug = 1, marcador = [0, 0], limite = 0, cierre = 0, fiesta = '';
-let modo = 'uno', turnos = null, quien = 0, comp = null, nivel = 1, serie = '', nombres = [], autoTipo = [0, 0], ref = 0, fantasma = null, panelT = 0;
+let modo = 'uno', turnos = null, quien = 0, comp = null, ganador = 0, nivel = 1, serie = '', nombres = [], autoTipo = [0, 0], ref = 0, fantasma = null, panelT = 0;
 // f: cuánto más que el tiempo de referencia tardan los rivales cuando corren aparte, en los tramos abiertos
 const NIVELES = [{ nombre: 'Tranqui: frena sola y ayuda a doblar', riv: .9, f: [1.25, 1.33, 1.42] }, { nombre: 'Normal', riv: 1, f: [1.09, 1.15, 1.22] }, { nombre: 'Bravo: rivales a fondo', riv: 1.035, f: [1, 1.045, 1.1] }];
-const ORD = ['primero', 'segundo', 'tercero', 'cuarto'], PUNTOS = [10, 7, 5, 3], quieto = () => estado === 'menu' || estado === 'espera', esc = q => String(q).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+const ORD = ['primero', 'segundo', 'tercero', 'cuarto'], PUNTOS = [10, 7, 5, 3], quieto = () => estado === 'menu' || estado === 'espera' || estado === 'podio', esc = q => String(q).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
 const nv = () => quieto() ? 1 : jug, nombreDe = k => k >= jug ? RIVALES[k].nombre : turnos ? turnos[quien] : nombres[k] || (jug === 2 ? 'Jugador ' + (k + 1) : 'Vos'); // jug: cuántas personas manejan a la vez; son los primeros autos
 let guardado = {}; try { guardado = JSON.parse(localStorage.getItem('travesias2')) || {}; } catch { /* sin almacenamiento, se juega igual */ }
 const guardar = () => { try { localStorage.setItem('travesias2', JSON.stringify(guardado)); } catch { /* sin almacenamiento */ } };
 const medalla = s => s <= ref * 1.03 ? 'oro' : s <= ref * 1.13 ? 'plata' : s <= ref * 1.27 ? 'bronce' : '';
 const clave = id => id + (fiesta ? '|' + fiesta : ''); // cada festividad lleva su propia marca
-const fmt = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0').replace('.', ',')}`;
+const fmt = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0').replace('.', ',')}`, dif = s => s.toFixed(2).replace('.', ',');
 
 // Lo que se dibuja queda entre el paso anterior de la física y el actual; sin esto el auto tiembla contra la cámara, porque la pantalla no va a 120 cuadros
 const fijar = a => { a.p = { x: a.x, y: a.y, z: a.z, th: a.th }; a.d = { ...a.p }; };
@@ -55,28 +57,35 @@ function cargar(id) {
   tramo = TRAMOS.find(q => q.id === id); pista = trazarPista(tramo, fiesta); ideal = M.lineaIdeal(pista); ref = M.tiempoRef(pista, ideal) * (pista.cerrado ? tramo.vueltas : 1); fantasma = guardado._traza?.[clave(id)] || null;
   mundo = construir(pista, lapiz.matMundo); lapiz.atlas(mundo.atlas); escena.add(mundo.grupo); mapaChico = null; gh.attributes.aId.array.fill(mundo.idAsf); gh.attributes.aId.needsUpdate = true; formar();
 }
-function formar() {
-  const cuantos = pista.cerrado && !turnos ? 4 : jug, i0 = pista.cerrado ? pista.n - 5 : 4;
+function formar(lugares) { // sin lugares, la grilla de largada
+  const cuantos = lugares ? lugares.length : pista.cerrado && !turnos ? 4 : jug, i0 = pista.cerrado ? pista.n - 5 : 4;
   autos = Array.from({ length: cuantos }, (_, k) => {
-    const puesto = k < jug ? cuantos - 1 - k : k - jug, a = M.nuevoAuto(pista, i0 - Math.floor(puesto / 2) * 3, cuantos === 1 ? 0 : puesto % 2 ? 2.2 : -2.2); // quienes juegan largan al fondo
+    const puesto = k < jug ? cuantos - 1 - k : k - jug, a = lugares ? M.nuevoAuto(pista, ...lugares[k]) : M.nuevoAuto(pista, i0 - Math.floor(puesto / 2) * 3, cuantos === 1 ? 0 : puesto % 2 ? 2.2 : -2.2); // quienes juegan largan al fondo
     if (pista.cerrado) a.vuelta = -1; a.k = k; a.nivel = k < jug ? 1 : (jug === 2 ? [.97, .93] : [.985, .955, .92])[k - jug] * NIVELES[nivel].riv; a.tipo = M.AUTOS[k < jug ? autoTipo[turnos ? 0 : k] : 0]; a.traza = []; a.desvio = [0, .5, -.6, .3][k];
     M.ubicar(a, pista); a.y = pista.altura(a.x, a.z); a.fin = 0; a.vMax = 0; a.parciales = []; a.aviso = null; a.acel = 0; fijar(a); return a;
   });
   modelos.forEach((m, k) => { m.grupo.visible = k < cuantos; const q = autos[k]?.tipo || M.AUTOS[0]; m.grupo.scale.setScalar(q.talle); m.caja.scale.y = q.alto; }); reloj = 0; llegada = []; orden = [...autos]; limite = 0; cierre = 0; polvo.forEach(p => p.v = 0); ih = 0; gh.setDrawRange(0, 0); vestir(1); for (let j = 0; j < 2; j++) camarita(1, true, j);
 }
-function largar() { sonido.arrancar(); $('#menu').hidden = $('#fin').hidden = true; document.body.classList.add('jugando'); document.activeElement?.blur(); formar(); estado = 'cuenta'; cuenta = 3.4; medir(); }
+function largar() { sonido.arrancar(); $('#menu').hidden = $('#fin').hidden = true; document.body.classList.add('jugando'); document.activeElement?.blur(); fantasma = (turnos ? comp.mejor?.traza : guardado._traza?.[clave(tramo.id)]) || null; formar(); estado = 'cuenta'; cuenta = 3.4; medir(); }
 function alMenu() { estado = 'menu'; comp = turnos = null; medir(); $('#fin').hidden = true; $('#menu').hidden = false; document.body.classList.remove('jugando'); formar(); listar(); }
 function panel(tit, sub, filas, a, verB, c) { $('#fin-t').textContent = tit; $('#fin-s').textContent = sub; $('#fin-s').hidden = !sub; $('#fin-l').innerHTML = filas; $('#fin-a').textContent = a; $('#fin-b').hidden = !verB; $('#fin-c').textContent = c; $('#fin').hidden = false; panelT = t; soltar(); $('#fin').focus(); } // el foco va al panel y no a un botón: Enter y espacio son mandos y pueden venir apretados
 function etapasDe() { return (serie === 'loc' ? TRAMOS.filter(z => z.loc === tramo.loc) : serie === 'todo' ? TRAMOS : serie ? TRAMOS.filter(z => z.tipo === serie) : [tramo]).map(z => z.id); }
 function empezar() { // desde el menú: carrera suelta, copa por puntos o torneo por turnos
   if (modo === 'turnos' && nombres.length < 2) { $('#f-datos').textContent = 'Para el torneo por turnos hacen falta al menos dos nombres, separados por coma.'; $('#nombres').focus(); return; }
-  turnos = modo === 'turnos' ? nombres : null; quien = 0;
-  comp = turnos || serie ? { etapas: etapasDe(), n: 0, filas: turnos ? turnos.map(n => ({ nombre: n, total: 0, hechas: 0 })) : [0, 1, 2, 3].map(k => ({ nombre: nombreDe(k), persona: k < jug, total: 0 })) } : null;
+  turnos = modo === 'turnos' ? nombres : null; quien = 0; // van: cuántas personas ya corrieron este tramo; mejor: el tiempo que corre como fantasma
+  comp = turnos || serie ? { etapas: etapasDe(), n: 0, van: 0, mejor: null, filas: turnos ? turnos.map(n => ({ nombre: n, total: 0, hechas: 0 })) : [0, 1, 2, 3].map(k => ({ nombre: nombreDe(k), persona: k < jug, total: 0, ganados: 0, ult: 0 })) } : null;
   if (comp && tramo.id !== comp.etapas[0]) cargar(comp.etapas[0]);
   if (!turnos) return largar();
-  $('#menu').hidden = true; formar(); estado = 'espera'; medir();
-  panel('Turno de ' + turnos[0], `Cada cual corre ${comp.etapas.length > 1 ? 'los ' + comp.etapas.length + ' tramos' : 'el tramo'} por turno, a solas contra el reloj, y gana la menor suma de tiempos. Se empieza en ${tramo.loc}: ${tramo.nombre}.`, turnos.map((n, i) => `<tr><td>Larga ${i + 1}.º</td><td>${esc(n)}</td></tr>`).join(''), 'Largar', false, 'Volver al menú');
+  const n = comp.etapas.length; darTurno(`Cada cual corre ${n > 1 ? 'los ' + n + ' tramos' : 'el tramo'} por turno, a solas contra el reloj, y gana la menor suma de tiempos.${n > 1 ? ' En cada tramo cambia quién larga primero.' : ''} Se empieza en ${tramo.loc}: ${tramo.nombre}.`, turnos.map((q, i) => `<tr><td>Larga ${i + 1}.º</td><td>${esc(q)}</td></tr>`).join(''));
 }
+function darTurno(sub, filas) { $('#menu').hidden = true; formar(); estado = 'espera'; medir(); panel('Turno de ' + turnos[quien], sub, filas, 'Largar', false, 'Volver al menú'); }
+// Una copa o un torneo se guarda después de cada carrera y se puede seguir otro día
+const guardarComp = final => { if (final) delete guardado._comp; else guardado._comp = { ...comp, turnos, quien, modo, serie, nivel, fiesta, auto: autoTipo, nombres }; guardar(); };
+function retomar() {
+  const c = guardado._comp, z = tramo.id !== c.etapas[c.n] || fiesta !== c.fiesta; modo = c.modo; jug = modo === 'dos' ? 2 : 1; marcador = [0, 0]; ({ serie, nivel, fiesta, turnos, quien, nombres, auto: autoTipo } = c); comp = c; $('#nombres').value = nombres.join(', '); recordar();
+  if (z) cargar(c.etapas[c.n]); if (!turnos) return largar(); darTurno(`Van ${c.n} de ${c.etapas.length} tramos completos. Se sigue en ${tramo.loc}: ${tramo.nombre}.`, tablaTurnos().map(q => `<tr><td>${esc(q[0])}</td><td>${q[1]}</td></tr>`).join(''));
+}
+function tablaTurnos() { const tb = [...comp.filas].sort((a, b) => b.hechas - a.hechas || a.total - b.total), p = tb[0]; return tb.map((F, i) => [`${i + 1}.º ${F.nombre}`, !F.hechas ? 'Sin correr' : F.hechas < p.hechas ? 'Le falta correr' : fmt(F.total) + (i ? ` (+${dif(F.total - p.total)})` : ''), F.nombre]); }
 function seguir() {
   if (estado === 'pausa') return pausa();
   if (!comp) { elegir(siguiente().id); return largar(); }
@@ -98,32 +107,34 @@ function anotar(a) { // marca del tramo, con su fantasma, su medalla y la tabla 
 }
 function terminar() {
   estado = 'fin'; document.body.classList.remove('jugando'); const yo = autos[0], f = [], fila = (a, b, c) => f.push(`<tr${c ? ' class="yo"' : ''}><td>${esc(a)}</td><td>${esc(b)}</td></tr>`), rot = q => f.push(`<tr><th colspan="2">${q}</th></tr>`);
-  let titulo, sub = '', final = false; const an = jug === 1 && yo.fin ? anotar(yo) : null;
+  let titulo, sub = '', final = false, puestos = [0]; ganador = 0; const an = jug === 1 && yo.fin ? anotar(yo) : null;
   const propias = () => {
     if (!an) return; fila(an.mejor && an.ant ? 'La marca anterior' : 'La mejor marca', fmt(an.mejor ? an.ant || yo.fin : an.ant)); if (an.med) fila('Medalla', 'De ' + an.med);
     if (pista.cerrado && tramo.vueltas > 1) { const v = [...yo.parciales, yo.fin]; fila('Tu mejor vuelta', fmt(Math.min(...v.map((x, i) => x - (v[i - 1] || 0))))); }
     fila('Velocidad máxima', Math.round(yo.vMax * 3.6) + ' km/h');
   };
   if (turnos) {
-    const F = comp.filas[quien], nom = turnos[quien]; F.total += yo.fin; F.hechas++; titulo = `${nom}: ${fmt(yo.fin)}`; if (an.mejor && an.ant) sub = 'Es la mejor marca del tramo. ';
-    if (++quien === turnos.length) { quien = 0; comp.n++; } final = comp.n >= comp.etapas.length;
-    const tb = [...comp.filas].sort((a, b) => b.hechas - a.hechas || a.total - b.total);
-    if (final) { titulo = 'Ganó ' + tb[0].nombre; sub = `${nom} cerró con ${fmt(yo.fin)}.`; } else { const z = TRAMOS.find(q => q.id === comp.etapas[comp.n]); sub += `Sigue ${turnos[quien]}${z !== tramo ? ` en ${z.loc}: ${z.nombre}` : ''}.`; }
+    const F = comp.filas[quien], nom = turnos[quien], m = comp.mejor; F.total += yo.fin; F.hechas++; titulo = `${nom}: ${fmt(yo.fin)}`;
+    if (m) sub = yo.fin < m.t ? `Le sacó ${dif(m.t - yo.fin)} s a ${m.n}. ` : `Quedó a ${dif(yo.fin - m.t)} s de ${m.n}. `; if (an.mejor && an.ant) sub += 'Es la mejor marca del tramo. '; if (!m || yo.fin < m.t) comp.mejor = { n: nom, t: yo.fin, traza: yo.traza };
+    if (++comp.van === turnos.length) { comp.van = 0; comp.n++; comp.mejor = null; } quien = (comp.n + comp.van) % turnos.length; final = comp.n >= comp.etapas.length;
+    const tb = tablaTurnos();
+    if (final) { titulo = 'Ganó ' + tb[0][2]; sub = `${nom} cerró con ${fmt(yo.fin)}.`; } else { const z = TRAMOS.find(q => q.id === comp.etapas[comp.n]); sub += `Sigue ${turnos[quien]}${z !== tramo ? ` en ${z.loc}: ${z.nombre}` : ''}.`; }
     rot(final ? 'Clasificación final, por suma de tiempos' : comp.etapas.length > 1 ? `Suma de tiempos, tramo ${comp.n + 1} de ${comp.etapas.length}` : 'Tiempos');
-    tb.forEach((F, i) => fila(`${i + 1}.º ${F.nombre}`, F.hechas ? fmt(F.total) : 'Sin correr', F.nombre === nom)); propias();
+    tb.forEach(q => fila(q[0], q[1], q[2] === (final ? tb[0][2] : nom))); if (!final) propias();
   } else {
     const res = resultado(), p = res.findIndex(r => r.k === 0);
     if (jug === 1) titulo = p ? 'Llegaste ' + ORD[p] : pista.cerrado ? 'Ganaste la carrera' : 'Ganaste el tramo';
     else { const [g, q] = res.filter(r => r.k < 2); marcador[g.k]++; titulo = `${nombreDe(g.k)} le ganó a ${nombreDe(q.k)}`; }
     if (!pista.cerrado) sub = jug === 2 ? 'Los otros dos autos corrieron aparte y se comparan los tiempos.' : 'En la tierra cada auto larga solo y se comparan los tiempos.';
-    res.forEach((r, i) => fila(`${i + 1}.º ${nombreDe(r.k)}`, r.t == null ? 'Sin llegar' : fmt(r.t) + (comp ? `, ${PUNTOS[i]} puntos` : ''), r.k < jug));
+    res.forEach((r, i) => fila(`${i + 1}.º ${nombreDe(r.k)}`, r.t == null ? 'Sin llegar' : fmt(r.t) + (i ? ` (+${dif(r.t - res[0].t)})` : '') + (comp ? `, ${PUNTOS[i]} puntos` : ''), r.k < jug));
     if (comp) {
-      res.forEach((r, i) => { if (r.t != null) comp.filas[r.k].total += PUNTOS[i]; }); comp.n++; final = comp.n >= comp.etapas.length;
-      const tb = [...comp.filas].sort((a, b) => b.total - a.total); rot(final ? 'Posiciones finales de la copa' : `Copa, ${comp.n} de ${comp.etapas.length} tramos`); tb.forEach((F, i) => fila(`${i + 1}.º ${F.nombre}`, F.total + ' puntos', F.persona));
-      if (final) titulo = tb[0].persona ? (jug === 1 ? 'Ganaste la copa' : tb[0].nombre + ' ganó la copa') : 'La copa fue para ' + tb[0].nombre;
+      res.forEach((r, i) => { const F = comp.filas[r.k]; F.ult = r.t == null ? 0 : PUNTOS[i]; F.total += F.ult; if (!i) F.ganados++; }); comp.n++; final = comp.n >= comp.etapas.length;
+      const tb = [...comp.filas].sort((a, b) => b.total - a.total || b.ganados - a.ganados || b.ult - a.ult); ganador = comp.filas.indexOf(tb[0]); puestos = comp.filas.map(F => tb.indexOf(F)); rot(final ? 'Posiciones finales de la copa' : `Copa, ${comp.n} de ${comp.etapas.length} tramos`); tb.forEach((F, i) => fila(`${i + 1}.º ${F.nombre}`, F.total + ' puntos', F.persona));
+      if (final) titulo = tb[0].persona ? (jug === 1 ? 'Ganaste la copa' : tb[0].nombre + ' ganó la copa') : 'La copa fue para ' + tb[0].nombre; if (final && tb[0].total === tb[1].total) sub = 'Hubo empate en puntos: desempatan los tramos ganados y después el último tramo.';
     } else if (jug === 2) autos.slice(0, 2).forEach(a => fila('Carreras ganadas por ' + nombreDe(a.k), marcador[a.k]));
     propias();
   }
+  if (comp) guardarComp(final); if (final) { formar(puestos.map(p => [[4, 0], [3, -2.6], [3, 2.6], [1, 0]][p].map((v, i) => i ? v : v + (pista.cerrado ? 0 : 5)))); estado = 'podio'; medir(); } // los autos, por puesto, frente al arco
   const z = comp ? null : siguiente();
   panel(titulo, sub, f.join(''), comp ? (final ? 'Jugar la revancha' : turnos ? 'Largar: ' + turnos[quien] : 'Largar el tramo siguiente') : `Seguir: ${z.loc}, ${ROTULO[z.tipo].toLowerCase()}`, !comp, comp ? (final ? 'Volver al menú' : 'Dejar el torneo') : 'Elegir otro tramo');
 }
@@ -142,7 +153,7 @@ addEventListener('keydown', e => {
   if (m && !enBoton && estado !== 'menu') { tec[m[0]][m[1]] = 1; e.preventDefault(); } if (e.repeat) return;
   if (estado === 'corriendo') { if (e.code === 'KeyR') volver(autos[0]); if (e.code === 'Backspace' && jug === 2) { volver(autos[1]); e.preventDefault(); } }
   if (e.code === 'KeyC') camara = (camara + 1) % 3; if (e.code === 'KeyM') sonido.callar(); if (e.code === 'KeyF') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-  if (e.code === 'Escape' || e.code === 'KeyP') pausa(); if (e.code === 'Enter' && !enBoton) { if (estado === 'menu') empezar(); else if ((estado === 'fin' || estado === 'espera') && t - panelT > 1.2) seguir(); }
+  if (e.code === 'Escape' || e.code === 'KeyP') pausa(); if (e.code === 'Enter' && !enBoton) { if (estado === 'menu') empezar(); else if ((estado === 'fin' || quieto()) && t - panelT > 1.2) seguir(); }
 });
 addEventListener('keyup', e => { const m = (jug === 2 ? DOS : UNO)[e.code]; if (m) tec[m[0]][m[1]] = 0; }); addEventListener('blur', () => { soltar(); if (estado === 'corriendo' || estado === 'cuenta') pausa(); });
 // Cada mitad de los botones es una sola zona y vale el más cercano: el pulgar se desliza de uno a otro y no se pierde si se corre para arriba
@@ -154,7 +165,7 @@ document.querySelectorAll('#dedos div').forEach(z => {
   z.addEventListener('pointermove', e => { if (en.has(e.pointerId)) { en.set(e.pointerId, cerca(e)); marcar(); } });
   z.addEventListener('lostpointercapture', e => { en.delete(e.pointerId); marcar(); });
 });
-$('#pausar').onclick = pausa; $('#volver').onclick = () => { if (estado === 'corriendo') volver(autos[0]); }; $('#largar').onclick = empezar; $('#fin-b').onclick = largar; $('#fin-c').onclick = alMenu;
+$('#pausar').onclick = pausa; $('#volver').onclick = () => { if (estado === 'corriendo') volver(autos[0]); }; $('#largar').onclick = empezar; $('#retomar').onclick = retomar; $('#fin-b').onclick = largar; $('#fin-c').onclick = alMenu;
 $('#fin-a').onclick = seguir;
 function volver(a) { const i = pista.en(a.i), b = M.nuevoAuto(pista, i, ideal.o[i]); Object.assign(a, { x: b.x, z: b.z, y: b.y, vy: 0, th: b.th, vx: 0, vz: 0, r: 0, giro: 0, hs: undefined, enAire: false }); a.quieto = 0; a.huella = null; fijar(a); }
 
@@ -226,7 +237,7 @@ function simular() {
   const gente = autos.slice(0, jug), punta = Math.max(...gente.map(a => a.avance));
   autos.forEach(a => {
     let c; if (a.k < jug && !a.fin && estado !== 'fin' && !automatico) { c = mandos(a.k); if (nivel === 0) M.ayudar(a, c, pista, ideal); } else { let n = a.nivel; if (a.k >= jug) n *= 1 - lim((a.avance - punta) / 900, -.05, .09); c = M.piloto(a, pista, ideal, a.fin ? .55 : n, autos); }
-    if (estado === 'cuenta' || estado === 'espera') { a.acel = a.k < jug ? c.gas : Math.sin(t * 5 + a.k * 2) > .5 ? .7 : 0; c = { giro: 0, gas: 0, freno: 1, mano: true }; a.vx = a.vz = 0; }
+    if (estado === 'cuenta' || quieto()) { a.acel = a.k < jug ? c.gas : Math.sin(t * 5 + a.k * 2) > .5 ? .7 : 0; c = { giro: 0, gas: 0, freno: 1, mano: true }; a.vx = a.vz = 0; }
     a.rebufo = c.rebufo = a.vf > 25 && autos.some(b => b !== a && b.avance - a.avance > 4 && b.avance - a.avance < 30 && Math.abs(b.off - a.off) < 1.5); // pegado atrás de otro auto el aire frena menos
     if (!pista.cerrado && a.fin) c = { giro: c.giro, gas: 0, freno: a.vf > 1 ? .8 : 0, mano: false };
     M.paso(a, c, pista); a.vMax = Math.max(a.vMax, a.vf);
@@ -253,7 +264,7 @@ function vestir(dt) {
     const vib = a.enAire ? 0 : (a.tierra ? .014 : .004) * Math.min(1, Math.abs(a.vf) / 20); if (a.volaba && !a.enAire) a.susV = -Math.min(1.1, a.golpe * .22); a.volaba = a.enAire; a.susV = (a.susV || 0) - ((a.sus || 0) * 230 + (a.susV || 0) * 15) * dt; a.sus = (a.sus || 0) + a.susV * dt;
     m.caja.rotation.set(a.rol, 0, a.cab); m.caja.position.y = Math.sin(t * 47 + k) * vib + (a.enAire ? .05 : lim(a.sus, -.1, .05));
     a.vr = (a.vr || 0) - a.vf * dt / .33; m.ruedas.forEach((r, i) => { r.eje.rotation.y = i < 2 ? -a.giro * .45 : 0; r.rueda.rotation.z = a.vr; r.eje.position.y = .33 + (a.enAire ? -.08 : Math.sin(t * 39 + i * 2) * vib); });
-    if (estado !== 'menu') marcar(a); const on = Math.abs(a.vf) > 5 && !a.enAire; if (on && (estado !== 'menu') && Math.random() < dt * (a.tierra ? 20 + Math.abs(a.vf) * .9 : a.patina > .5 ? 30 : 0)) soplar(a, a.tierra ? (Math.abs(a.off) > pista.hw + .3 && pista.cerrado ? cP : cT) : cH);
+    if (!quieto()) marcar(a); const on = Math.abs(a.vf) > 5 && !a.enAire; if (on && (estado !== 'menu') && Math.random() < dt * (a.tierra ? 20 + Math.abs(a.vf) * .9 : a.patina > .5 ? 30 : 0)) soplar(a, a.tierra ? (Math.abs(a.off) > pista.hw + .3 && pista.cerrado ? cP : cT) : cH);
     if (a.golpe > 1.5) { if (k < jug) vistas[k].temblor = Math.min(1, a.golpe / 9); for (let j = 0; j < 4; j++) soplar(a, a.tierra ? cT : cH); } a.golpe = 0;
   });
 }
@@ -268,8 +279,8 @@ function vestirFantasma() {
 const contraMarca = a => { const f = fantasma, q = a.avance / 15, i = Math.floor(q); return !f || jug > 1 || q < 0 || i * 2 + 2 >= f.length ? null : reloj - (f[i * 2] + (f[i * 2 + 2] - f[i * 2]) * (q - i)) / 100; };
 const calma = matchMedia('(prefers-reduced-motion: reduce)'), Y = new T.Vector3(0, 1, 0), ang = q => Math.atan2(Math.sin(q), Math.cos(q));
 function camarita(dt, ya, j) {
-  const V = vistas[j], { cam, camP, camM } = V, a = autos[j] || autos[0], D = a.d, asp = cam.aspect, ancha = asp > 2.4;
-  if (quieto()) { const w = t * .1 + 2.4, x = D.x + Math.cos(D.th + w) * 7.4, z = D.z + Math.sin(D.th + w) * 7.4, ancho = innerWidth > 900; camP.set(x, Math.max(D.y + 1.75, pista.altura(x, z) + .8), z); cam.position.copy(camP); cam.lookAt(D.x, D.y + 1, D.z); cam.fov = 50; if (ancho) cam.setViewOffset(innerWidth, innerHeight, -374, 0, innerWidth, innerHeight); else cam.clearViewOffset(); cam.updateProjectionMatrix(); return; }
+  const V = vistas[j], { cam, camP, camM } = V, a = autos[estado === 'podio' ? ganador : j] || autos[0], D = a.d, asp = cam.aspect, ancha = asp > 2.4;
+  if (quieto()) { const pod = estado === 'podio', w = pod ? .35 + Math.sin(t * .25) * .5 : t * .1 + 2.4, R = pod ? 9.5 : 7.4, x = D.x + Math.cos(D.th + w) * R, z = D.z + Math.sin(D.th + w) * R, ancho = innerWidth > 900; camP.set(x, Math.max(D.y + (pod ? 2.5 : 1.75), pista.altura(x, z) + .8), z); cam.position.copy(camP); cam.lookAt(D.x, D.y + 1, D.z); cam.fov = 50; if (ancho) cam.setViewOffset(innerWidth, innerHeight, -374, 0, innerWidth, innerHeight); else cam.clearViewOffset(); cam.updateProjectionMatrix(); return; }
   cam.clearViewOffset(); const v = Math.hypot(a.vx, a.vz), rum = v > 4 && a.vf > 0 ? Math.atan2(a.vz, a.vx) : a.th; const th = D.th + lim(ang(rum - a.th), -.7, .7) * .55, c = Math.cos(th), s = Math.sin(th);
   // la vista se adelanta hacia donde va el camino, se inclina apenas en la curva, y el auto se aleja al acelerar y se acerca al frenar
   const f = pista.tan[pista.en(a.i + 3 + Math.round(v * .3))], da = ang(Math.atan2(f[1], f[0]) - D.th), suave = (q, n, r) => V[q] += (n - V[q]) * (ya ? 1 : 1 - Math.exp(-dt * r)); suave('mira', a.vf > 4 && Math.abs(da) < 1.9 ? lim(da, -.7, .7) * .28 : 0, 3.2); suave('rolido', calma.matches ? 0 : lim(a.r * a.vf * .0017, -.022, .022), 5);
@@ -345,12 +356,12 @@ function tableroDe(a, w, h, dt) {
   g.fillStyle = TINTA; g.textAlign = 'center'; g.font = '900 40px Overpass'; g.fillText(Math.round(v), 0, 14); g.font = '700 13px Overpass'; g.fillText('km/h', 0, 30); g.font = '900 21px Overpass'; g.fillText(a.motor.g, 0, 62); g.font = '700 11px Overpass'; g.fillText('marcha', 0, 74); if (a.rebufo) { g.font = '900 13px Overpass'; g.fillText('Rebufo', 0, -21); } g.restore();
   if (jug === 2 || turnos) { const q = `${nombreDe(a.k)}, auto ${RIVALES[a.k].n}`; g.font = '900 19px Overpass'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#fff'; g.strokeText(q, 114, 233); g.fillStyle = TINTA; g.fillText(q, 114, 233); }
   // planilla
-  if (!paginaPlanilla) paginaPlanilla = papel(236, 116, tarjeta); const px = w - 250; pon(paginaPlanilla, px, 12); g.fillStyle = TINTA; const fila = (q, r, y, gr = 17) => { g.font = '700 14px Overpass'; g.textAlign = 'left'; g.fillText(q, px + 18, y); g.font = `900 ${gr}px Overpass`; g.textAlign = 'right'; g.fillText(r, px + 218, y); };
+  if (!paginaPlanilla) paginaPlanilla = papel(236, 116, tarjeta); const px = w - 250; pon(paginaPlanilla, px, 12); g.fillStyle = TINTA; const fila = (q, r, y, gr = 17) => { g.font = '700 14px Overpass'; g.textAlign = 'left'; g.fillText(q, px + 18, y, 122); g.font = `900 ${gr}px Overpass`; g.textAlign = 'right'; g.fillText(r, px + 218, y); };
   fila('Tiempo', fmt(a.fin || reloj), 45, 25);
   const faltan = `${Math.max(0, ((pista.n - 14) * 3 - a.avance) / 1000).toFixed(1).replace('.', ',')} km`, puesto = `${orden.indexOf(a) + 1} de ${autos.length}`;
   const filas = [], dm = contraMarca(a), marca = guardado[clave(tramo.id)]; if (autos.length > 1 || jug === 2) filas.push(['Puesto', autos.length > 1 ? puesto : '1 de 1']);
   filas.push(pista.cerrado ? ['Vuelta', `${lim(Math.floor(a.avance / pista.largo) + 1, 1, tramo.vueltas)} de ${tramo.vueltas}`] : ['Faltan', faltan]);
-  if (filas.length < 2) filas.push(dm !== null ? ['Contra la marca', (dm >= 0 ? '+' : '−') + Math.abs(dm).toFixed(2).replace('.', ',') + ' s'] : ['La marca', marca ? fmt(marca) : 'Sin marca']);
+  if (filas.length < 2) filas.push(dm !== null ? [turnos ? 'Contra ' + comp.mejor.n : 'Contra la marca', (dm >= 0 ? '+' : '−') + Math.abs(dm).toFixed(2).replace('.', ',') + ' s'] : turnos ? ['Mejor tiempo', comp.mejor ? fmt(comp.mejor.t) : 'Sin correr'] : ['La marca', marca ? fmt(marca) : 'Sin marca']);
   filas.forEach(([q, r], i) => fila(q, r, 74 + i * 27));
   // mapa: quien mira es el triángulo, el resto va con número
   if (!mapaChico) { let f; const c = papel(236, 190, (k, A, B) => { tarjeta(k, A, B); f = dibujarMapa(k, A, B, 22, 6); k.fillStyle = TINTA; k.font = '900 13px Overpass'; k.textAlign = 'center'; k.fillText('N', A - 20, 32); k.beginPath(); k.moveTo(A - 20, 11); k.lineTo(A - 16, 19); k.lineTo(A - 24, 19); k.fill(); }); mapaChico = { c, f }; }
@@ -373,7 +384,7 @@ function tableroDe(a, w, h, dt) {
   // cartel de la calle por la que vas
   const calle = pista.nombreEn(a.i); if (calle) { g.font = '700 17px Overpass'; const l = g.measureText(calle).width + 28, y = yCartel(h) - (jug === 2 && a.k === 0 && vistas[1].rect[1] ? 6 : 0); g.fillStyle = '#1E5FA8'; g.beginPath(); g.roundRect(18, y, l, 34, 4); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.6; g.beginPath(); g.roundRect(21, y + 3, l - 6, 28, 2.5); g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(calle, 32, y + 23.5); }
   const grande = (q, tam, y) => { g.textAlign = 'center'; g.font = `900 ${tam}px Overpass`; g.lineJoin = 'round'; g.lineWidth = tam * .16; g.strokeStyle = '#fff'; g.strokeText(q, cx, y, w - 40); g.fillStyle = TINTA; g.fillText(q, cx, y, w - 40); };
-  if (estado === 'cuenta') { grande(cuenta > 3 ? tramo.loc : Math.ceil(cuenta), cuenta > 3 ? 84 : 170, h * .5); if (cuenta > 3) grande(tramo.nombre + (fiesta ? ', en ' + pista.fiesta.nombre : ''), 34, h * .5 + 48); if (jug === 2) grande(a.k ? 'Jugador 2: flechas y Enter' : 'Jugador 1: W A S D y espacio', 30, h * .88); else if (fantasma && autos.length === 1) grande('El auto gris con la M es la mejor marca', 26, h * .88); }
+  if (estado === 'cuenta') { grande(cuenta > 3 ? tramo.loc : Math.ceil(cuenta), cuenta > 3 ? 84 : 170, h * .5); if (cuenta > 3) grande(tramo.nombre + (fiesta ? ', en ' + pista.fiesta.nombre : ''), 34, h * .5 + 48); if (jug === 2) grande(a.k ? 'Jugador 2: flechas y Enter' : 'Jugador 1: W A S D y espacio', 30, h * .88); else if (fantasma && autos.length === 1) grande(turnos ? `El auto gris con la M repite el mejor tiempo, de ${comp.mejor.n}` : 'El auto gris con la M es la mejor marca', 26, h * .88); }
   else if (reloj < .9) grande('Dale', 130, h * .5);
   const c = pista.tan[a.i], contra = a.vx * c[0] + a.vz * c[1] < -4;
   if (a.fin && estado === 'corriendo') grande('Llegaste en ' + fmt(a.fin), 46, h * .36);
@@ -396,7 +407,7 @@ function listar() {
   d += ` Medallas: oro en ${fmt(ref * 1.03)}, plata en ${fmt(ref * 1.13)} y bronce en ${fmt(ref * 1.27)}.`;
   const T = guardado._tabla?.[clave(tramo.id)]; if (T?.length) d += ' Mejores tiempos acá: ' + T.map((x, i) => `${i + 1}.º ${x.n} ${fmt(x.t)}`).join(', ') + '.';
   const n = etapasDe().length; if (modo === 'turnos') d += ` Torneo por turnos: ${n > 1 ? n + ' tramos' : 'este tramo'}, gana la menor suma de tiempos.`; else if (serie) d += ` Copa de ${n} tramos, con 10, 7, 5 y 3 puntos por tramo.`;
-  $('#f-datos').textContent = d;
+  $('#f-datos').textContent = d; const c0 = guardado._comp, sirve = c0?.etapas.every(q => TRAMOS.some(z => z.id === q)) && !(c0.modo === 'dos' && dedo.matches); $('#retomar').hidden = !sirve; if (sirve) $('#retomar').textContent = `Seguir ${c0.turnos ? 'el torneo' : 'la copa'}: tramo ${c0.n + 1} de ${c0.etapas.length}`;
   $('#teclas').textContent = (jug === 2 ? 'Jugador 1, con el auto 7: W A S D, espacio para el freno de mano y R para volver al camino. Jugador 2, con el auto 14: flechas, Enter para el freno de mano y Retroceso para volver al camino.' : 'Flechas o WASD para manejar, espacio para el freno de mano y R para volver al camino.') + ' C cambia la cámara, M el sonido, F la pantalla completa y Esc pausa. Con mando: palanca, gatillos para acelerar y frenar, X freno de mano, Y volver al camino y Start pausa.';
   const c = $('#mapa'), b = c.getBoundingClientRect(), e = Math.min(devicePixelRatio || 1, 2); c.width = b.width * e; c.height = b.height * e; const k = c.getContext('2d'); k.scale(e, e); const f = dibujarMapa(k, b.width, b.height, 12, 5), p = f(...pista.eje[0]); k.fillStyle = '#D0202A'; k.strokeStyle = TINTA; k.lineWidth = 1.4; k.fillRect(p[0] - 5, p[1] - 5, 10, 10); k.strokeRect(p[0] - 5, p[1] - 5, 10, 10); c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Mapa del tramo; el cuadrado marca la largada');
 }
@@ -425,7 +436,7 @@ function cuadro(dt) {
     if (estado === 'cuenta' && (cuenta -= dt) <= 0) estado = 'corriendo';
     if (estado !== 'menu') { resto += dt; while (resto >= M.DT) { for (const a of autos) for (const q in a.p) a.p[q] = a[q]; simular(); resto -= M.DT; } posar(resto / M.DT); }
     for (const a of autos.slice(0, jug)) a.quietoYo = estado === 'corriendo' && !a.fin && Math.abs(a.vf) < 1.2 && reloj > 4 ? (a.quietoYo || 0) + dt : 0;
-    vestir(dt); vestirFantasma(); moverPolvo(dt); for (const r of mundo.ruedas) r.rotation.x += dt * 1.6; for (let j = 0; j < nv(); j++) camarita(dt, false, j);
+    vestir(dt); vestirFantasma(); if (estado === 'podio' && Math.random() < dt * 9) globo(); moverPolvo(dt); for (const r of mundo.ruedas) r.rotation.x += dt * 1.6; for (let j = 0; j < nv(); j++) camarita(dt, false, j);
   }
   const anda = estado === 'corriendo' || estado === 'cuenta', lejos = quieto() ? 0 : 45;
   for (const a of autos) marcha(a, estado === 'pausa' ? 0 : dt); sonido.mover(anda);
