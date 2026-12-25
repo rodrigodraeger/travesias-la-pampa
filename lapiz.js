@@ -185,7 +185,7 @@ window.crearLapiz = function (lienzoDestino) {
 
   const S = 2048, rtSol = new T.WebGLRenderTarget(S, S, { depthTexture: new T.DepthTexture(S, S, T.UnsignedIntType) });
   comunes.uSombra.value = rtSol.depthTexture;
-  const sol = new T.OrthographicCamera(-LADO / 2, LADO / 2, LADO / 2, -LADO / 2, 1, 400);
+  const sol = new T.OrthographicCamera(-LADO / 2, LADO / 2, LADO / 2, -LADO / 2, 1, 400); sol.layers.enable(1); // la capa 1 solo hace sombra
   const matSol = new T.ShaderMaterial({ side: T.DoubleSide, colorWrite: false, vertexShader: `void main(){ mat4 m = modelMatrix;
     #ifdef USE_INSTANCING
     m = m * instanceMatrix;

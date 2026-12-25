@@ -8,7 +8,7 @@ let lapiz; try { lapiz = crearLapiz($('#dibujo')); } catch (e) { $('#error').hid
 
 const RIVALES = [{ n: 7, color: '#D81F2A', nombre: 'Vos' }, { n: 14, color: '#F2BE1A', nombre: 'El Ñandú' }, { n: 22, color: '#2A5FC4', nombre: 'El Puma' }, { n: 31, color: '#F1F4F6', nombre: 'La Liebre' }, { n: 'M', color: '#9AA3AD', nombre: 'La marca' }]; // el quinto es el fantasma de la mejor marca
 const at = atlasAutos(RIVALES.map(r => String(r.n))); lapiz.matObjeto.uniforms.uAtlas.value = at.textura;
-const escena = new T.Scene(), vistas = [0, 1].map(() => ({ cam: new T.PerspectiveCamera(62, 1, .3, 2600), camP: new T.Vector3(), camM: new T.Vector3(), temblor: 0, vel: 0, rect: [0, 0, 1, 1] }));
+const escena = new T.Scene(), vistas = [0, 1].map(() => ({ cam: new T.PerspectiveCamera(62, 1, .3, 2600), camP: new T.Vector3(), camM: new T.Vector3(), temblor: 0, vel: 0, mira: 0, rolido: 0, empuje: 0, vf: 0, tapados: [], rect: [0, 0, 1, 1] }));
 const modelos = RIVALES.map((r, i) => { const m = hacerAuto(lapiz.matObjeto, r.color, r.n, at.num[i]); m.grupo.rotation.order = 'YXZ'; escena.add(m.grupo); return m; });
 
 /* polvo: globos de tinta que crecen y se achican */
@@ -23,7 +23,7 @@ function moverPolvo(dt) { polvo.forEach((p, i) => { let e = 0; if (p.v > 0) { p.
 let estado = 'menu', tramo, pista, mundo, ideal, autos = [], t = 0, reloj = 0, cuenta = 0, camara = 0, orden = [], llegada = [], jug = 1, marcador = [0, 0], limite = 0, cierre = 0, fiesta = '';
 let modo = 'uno', turnos = null, quien = 0, comp = null, nivel = 1, serie = '', nombres = [], autoTipo = [0, 0], ref = 0, fantasma = null, panelT = 0;
 // f: cuánto más que el tiempo de referencia tardan los rivales cuando corren aparte, en los tramos abiertos
-const NIVELES = [{ nombre: 'Tranqui: frena sola y los rivales van despacio', riv: .9, f: [1.25, 1.33, 1.42] }, { nombre: 'Normal', riv: 1, f: [1.09, 1.15, 1.22] }, { nombre: 'Bravo: rivales a fondo', riv: 1.035, f: [1, 1.045, 1.1] }];
+const NIVELES = [{ nombre: 'Tranqui: frena sola y ayuda a doblar', riv: .9, f: [1.25, 1.33, 1.42] }, { nombre: 'Normal', riv: 1, f: [1.09, 1.15, 1.22] }, { nombre: 'Bravo: rivales a fondo', riv: 1.035, f: [1, 1.045, 1.1] }];
 const ORD = ['primero', 'segundo', 'tercero', 'cuarto'], PUNTOS = [10, 7, 5, 3], quieto = () => estado === 'menu' || estado === 'espera', esc = q => String(q).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
 const nv = () => quieto() ? 1 : jug, nombreDe = k => k >= jug ? RIVALES[k].nombre : turnos ? turnos[quien] : nombres[k] || (jug === 2 ? 'Jugador ' + (k + 1) : 'Vos'); // jug: cuántas personas manejan a la vez; son los primeros autos
 let guardado = {}; try { guardado = JSON.parse(localStorage.getItem('travesias2')) || {}; } catch { /* sin almacenamiento, se juega igual */ }
@@ -174,9 +174,9 @@ const PASOS = [0, 14, 22, 31, 40, 52]; function marcha(a) { const v = Math.abs(a
 // Mandos de consola: uno solo maneja el primer auto, o el segundo si se corre de a dos; con dos, uno cada cual
 const pads = () => [...(navigator.getGamepads?.() || [])].filter(Boolean), padDe = j => { const P = pads(); return jug === 2 ? (P.length > 1 ? P[j] : j ? P[0] : null) : P[0]; };
 function mandos(j) {
-  const q = tec[j], p = padDe(j); let giro = (q.der ? 1 : 0) - (q.izq ? 1 : 0), gas = q.gas ? 1 : 0, freno = q.freno ? 1 : 0, mano = !!q.mano;
-  if (p) { const b = i => p.buttons[i]?.value || 0, x = p.axes[0] || 0; if (Math.abs(x) > .12) giro += Math.sign(x) * ((Math.abs(x) - .12) / .88) ** 1.4; giro = lim(giro + b(15) - b(14), -1, 1); gas = Math.max(gas, b(7), b(0)); freno = Math.max(freno, b(6), b(1)); mano = mano || b(2) > .5; }
-  return { giro, gas, freno, mano };
+  const q = tec[j], p = padDe(j), a = autos[j]; let tecla = (q.der ? 1 : 0) - (q.izq ? 1 : 0), giro = 0, gas = q.gas ? 1 : 0, freno = q.freno ? 1 : 0, mano = !!q.mano;
+  if (p) { const b = i => p.buttons[i]?.value || 0, x = p.axes[0] || 0; if (Math.abs(x) > .12) giro = Math.sign(x) * ((Math.abs(x) - .12) / .88) ** 1.4 * M.tope(a.vf); tecla = lim(tecla + b(15) - b(14), -1, 1); gas = Math.max(gas, b(7), b(0)); freno = Math.max(freno, b(6), b(1)); mano = mano || b(2) > .5; }
+  a.vol = M.volante(a.vol || 0, tecla, a.vf, M.DT); return { giro: lim(giro + a.vol, -1, 1), gas, freno, mano };
 }
 const antesPad = {};
 function botonesPad() {
@@ -216,7 +216,8 @@ function vestir(dt) {
     a.pi = a.pi === undefined ? pi : a.pi + ((a.enAire ? lim(a.vy * .03, -.2, .2) : pi) - a.pi) * q; a.ro = a.ro === undefined ? ro : a.ro + ((a.enAire ? a.ro : ro) - a.ro) * q;
     m.grupo.position.set(D.x, D.y + .15, D.z); m.grupo.rotation.set(0, -D.th, 0); m.grupo.rotateZ(a.pi); m.grupo.rotateX(a.ro);
     a.cab += ((a.gas - a.freno * 1.5) * .022 * (Math.abs(a.vf) > 1 ? 1 : .3) - a.cab) * q * .6; a.rol += (lim(a.r * a.vf * .0062, -.085, .085) - a.rol) * q * .7;
-    const vib = a.enAire ? 0 : (a.tierra ? .014 : .004) * Math.min(1, Math.abs(a.vf) / 20); m.caja.rotation.set(a.rol, 0, a.cab); m.caja.position.y = Math.sin(t * 47 + k) * vib + (a.enAire ? .05 : 0);
+    const vib = a.enAire ? 0 : (a.tierra ? .014 : .004) * Math.min(1, Math.abs(a.vf) / 20); if (a.volaba && !a.enAire) a.susV = -Math.min(1.1, a.golpe * .22); a.volaba = a.enAire; a.susV = (a.susV || 0) - ((a.sus || 0) * 230 + (a.susV || 0) * 15) * dt; a.sus = (a.sus || 0) + a.susV * dt;
+    m.caja.rotation.set(a.rol, 0, a.cab); m.caja.position.y = Math.sin(t * 47 + k) * vib + (a.enAire ? .05 : lim(a.sus, -.1, .05));
     a.vr = (a.vr || 0) - a.vf * dt / .33; m.ruedas.forEach((r, i) => { r.eje.rotation.y = i < 2 ? -a.giro * .45 : 0; r.rueda.rotation.z = a.vr; r.eje.position.y = .33 + (a.enAire ? -.08 : Math.sin(t * 39 + i * 2) * vib); });
     const on = Math.abs(a.vf) > 5 && !a.enAire; if (on && (estado !== 'menu') && Math.random() < dt * (a.tierra ? 20 + Math.abs(a.vf) * .9 : a.patina > .5 ? 30 : 0)) soplar(a, a.tierra ? (Math.abs(a.off) > pista.hw + .3 && pista.cerrado ? cP : cT) : cH);
     if (a.golpe > 1.5) { if (k < jug) vistas[k].temblor = Math.min(1, a.golpe / 9); for (let j = 0; j < 4; j++) soplar(a, a.tierra ? cT : cH); } a.golpe = 0;
@@ -228,23 +229,35 @@ function vestirFantasma() {
   const cs = (reloj - M.DT + resto) * 100; let q = 0; while (q * 2 + 2 < f.length && f[q * 2 + 2] <= cs) q++; if (cs < f[0] || q * 2 + 2 >= f.length) return;
   const u = (cs - f[q * 2]) / Math.max(1, f[q * 2 + 2] - f[q * 2]), s = (q + u) * 5, i = pista.en(Math.floor(s)), p = pista.eje[i], tg = pista.tan[i], off = (f[q * 2 + 1] + (f[q * 2 + 3] - f[q * 2 + 1]) * u) / 10, r = (s - Math.floor(s)) * 3;
   const x = p[0] + tg[0] * r - tg[1] * off, z = p[1] + tg[1] * r + tg[0] * off; if (Math.hypot(x - yo.x, z - yo.z) < 6) return;
-  m.grupo.visible = true; m.grupo.position.set(x, pista.altura(x, z) + .15, z); m.grupo.rotation.set(0, -Math.atan2(tg[1], tg[0]), 0);
+  m.grupo.visible = true; m.grupo.position.set(x, pista.altura(x, z) + .15, z); m.grupo.rotation.set(0, -Math.atan2(tg[1], tg[0]), 0); for (const w of m.ruedas) w.rueda.rotation.z = -s * 3 / .33;
 }
 const contraMarca = a => { const f = fantasma, q = a.avance / 15, i = Math.floor(q); return !f || jug > 1 || q < 0 || i * 2 + 2 >= f.length ? null : reloj - (f[i * 2] + (f[i * 2 + 2] - f[i * 2]) * (q - i)) / 100; };
+const calma = matchMedia('(prefers-reduced-motion: reduce)'), Y = new T.Vector3(0, 1, 0), ang = q => Math.atan2(Math.sin(q), Math.cos(q));
 function camarita(dt, ya, j) {
   const V = vistas[j], { cam, camP, camM } = V, a = autos[j] || autos[0], D = a.d, asp = cam.aspect, ancha = asp > 2.4;
   if (quieto()) { const w = t * .1 + 2.4, x = D.x + Math.cos(D.th + w) * 7.4, z = D.z + Math.sin(D.th + w) * 7.4, ancho = innerWidth > 900; camP.set(x, Math.max(D.y + 1.75, pista.altura(x, z) + .8), z); cam.position.copy(camP); cam.lookAt(D.x, D.y + 1, D.z); cam.fov = 50; if (ancho) cam.setViewOffset(innerWidth, innerHeight, -374, 0, innerWidth, innerHeight); else cam.clearViewOffset(); cam.updateProjectionMatrix(); return; }
-  cam.clearViewOffset(); const v = Math.hypot(a.vx, a.vz), rum = v > 4 && a.vf > 0 ? Math.atan2(a.vz, a.vx) : a.th; let d = Math.atan2(Math.sin(rum - a.th), Math.cos(rum - a.th)); const th = D.th + lim(d, -.7, .7) * .55, c = Math.cos(th), s = Math.sin(th);
+  cam.clearViewOffset(); const v = Math.hypot(a.vx, a.vz), rum = v > 4 && a.vf > 0 ? Math.atan2(a.vz, a.vx) : a.th; const th = D.th + lim(ang(rum - a.th), -.7, .7) * .55, c = Math.cos(th), s = Math.sin(th);
+  // la vista se adelanta hacia donde va el camino, se inclina apenas en la curva, y el auto se aleja al acelerar y se acerca al frenar
+  const f = pista.tan[pista.en(a.i + 3 + Math.round(v * .3))], da = ang(Math.atan2(f[1], f[0]) - D.th), suave = (q, n, r) => V[q] += (n - V[q]) * (ya ? 1 : 1 - Math.exp(-dt * r)); suave('mira', a.vf > 4 && Math.abs(da) < 1.9 ? lim(da, -.7, .7) * .28 : 0, 3.2); suave('rolido', calma.matches ? 0 : lim(a.r * a.vf * .0017, -.022, .022), 5);
+  suave('empuje', ya || a.enAire ? 0 : lim((a.vf - V.vf) / Math.max(dt, .001) * .06, -.6, .45), 3.5); V.vf = a.vf;
   if (camara === 2) { const b = Math.cos(D.th), e = Math.sin(D.th); cam.position.set(D.x + b * .35, D.y + 1.62, D.z + e * .35); cam.lookAt(D.x + b * 12, D.y + 1.3 + Math.tan(a.pi) * 11, D.z + e * 12); }
   else {
-    const dist = camara ? 8.6 : ancha ? 6.6 : 5.9, alto = camara ? 3.5 : ancha ? 1.8 : 2.25, x = D.x - c * dist, z = D.z - s * dist, k = ya ? 1 : 1 - Math.exp(-dt * 9), y = Math.max(D.y + alto - a.pi * 3, pista.altura(x, z) + 1.1);
+    const dist = (camara ? 8.6 : ancha ? 6.6 : 5.9) + V.empuje, alto = camara ? 3.5 : ancha ? 1.8 : 2.25, x = D.x - c * dist, z = D.z - s * dist, k = ya ? 1 : 1 - Math.exp(-dt * 9), y = Math.max(D.y + alto - a.pi * 3, pista.altura(x, z) + 1.1);
     if (ya) { camP.set(x, y, z); camM.set(D.x + c * 5, D.y + 1, D.z + s * 5); }
     camP.x += a.vx * dt * (ya ? 0 : 1); camP.z += a.vz * dt * (ya ? 0 : 1); camP.x += (x - camP.x) * k; camP.z += (z - camP.z) * k; camP.y += (y - camP.y) * k * .7;
     camM.set(D.x + c * 5, camM.y + (D.y + 1 - camM.y) * (ya ? 1 : k), D.z + s * 5); cam.position.copy(camP); cam.lookAt(camM);
   }
-  if (V.temblor > 0) { cam.position.x += (Math.random() - .5) * V.temblor * .3; cam.position.y += (Math.random() - .5) * V.temblor * .3; V.temblor -= dt * 2.5; }
+  cam.rotateOnWorldAxis(Y, -V.mira); cam.rotateZ(-V.rolido);
+  if (a.tierra && !a.enAire && !calma.matches) { const q = (a.guadal ? .03 : .011) * Math.min(1, v / 22); cam.position.y += (Math.sin(t * 53) + Math.sin(t * 34 + 1) * .7) * q; } // la tierra se siente en la vista
+  if (V.temblor > 0 && !calma.matches) { cam.position.x += (Math.random() - .5) * V.temblor * .3; cam.position.y += (Math.random() - .5) * V.temblor * .3; V.temblor -= dt * 2.5; }
   // en una vista muy apaisada se conserva el ángulo horizontal y se achica el vertical
   const base = asp < 1 ? 76 : asp > 1.78 ? Math.max(38, 2 * Math.atan(Math.tan(29 * Math.PI / 180) * 1.78 / asp) * 180 / Math.PI) : 58; cam.fov = base + Math.min(16, v * .3) * (ancha ? .55 : 1); cam.updateProjectionMatrix();
+}
+
+// Un rival pegado atrás taparía la pantalla: en esa vista queda solo su sombra y el tablero avisa quién viene y por qué lado
+function despejar(j) {
+  const V = vistas[j], c = V.cam.position; V.tapados = autos.filter(b => b.k !== j && !quieto() && Math.hypot(b.d.x - c.x, b.d.y + .8 - c.y, b.d.z - c.z) < (V.tapados.includes(b) ? 4.4 : 3.8));
+  modelos.forEach((m, k) => m.grupo.traverse(o => o.layers.set(V.tapados.includes(autos[k]) ? 1 : 0)));
 }
 
 /* ---- tablero dibujado ---- */
@@ -308,6 +321,10 @@ function tableroDe(a, w, h, dt) {
   // mapa: quien mira es el triángulo, el resto va con número
   if (!mapaChico) { let f; const c = papel(236, 190, (k, A, B) => { tarjeta(k, A, B); f = dibujarMapa(k, A, B, 22, 6); k.fillStyle = TINTA; k.font = '900 13px Overpass'; k.textAlign = 'center'; k.fillText('N', A - 20, 32); k.beginPath(); k.moveTo(A - 20, 11); k.lineTo(A - 16, 19); k.lineTo(A - 24, 19); k.fill(); }); mapaChico = { c, f }; }
   const my = 132; pon(mapaChico.c, px, my); for (const b of [...autos].sort((x, y) => (x === a) - (y === a) || y.k - x.k)) { const [x, y] = mapaChico.f(b.x, b.z); g.save(); g.translate(px + x, my + y); g.lineWidth = 1.6; g.strokeStyle = TINTA; g.fillStyle = RIVALES[b.k].color; g.beginPath(); if (b !== a) g.arc(0, 0, 8, 0, 7); else { g.rotate(b.th); g.moveTo(11, 0); g.lineTo(-7, 7.5); g.lineTo(-3.5, 0); g.lineTo(-7, -7.5); g.closePath(); } g.fill(); g.stroke(); if (b !== a) { g.fillStyle = b.k === 2 || b.k === 0 ? '#fff' : TINTA; g.font = '900 9.5px Overpass'; g.textAlign = 'center'; g.fillText(RIVALES[b.k].n, 0, 3.8); } g.restore(); }
+  for (const b of vistas[a.k].tapados) { // quién viene pegado
+    const x = w / 2 + lim((-(b.d.x - a.d.x) * Math.sin(a.d.th) + (b.d.z - a.d.z) * Math.cos(a.d.th)) * .08, -.16, .16) * w, y = h - (dedo.matches && w < h ? 200 : 34); g.lineJoin = 'round'; g.lineWidth = 2; g.strokeStyle = TINTA; g.fillStyle = RIVALES[b.k].color;
+    g.beginPath(); g.moveTo(x - 9, y - 16); g.lineTo(x, y - 30); g.lineTo(x + 9, y - 16); g.closePath(); g.fill(); g.stroke(); g.beginPath(); g.arc(x, y, 17, 0, 7); g.fill(); g.stroke(); g.fillStyle = b.k === 2 || b.k === 0 ? '#fff' : TINTA; g.font = '900 18px Overpass'; g.textAlign = 'center'; g.fillText(RIVALES[b.k].n, x, y + 7);
+  }
   // copiloto
   const nota = pista.notas.find(q => { let d = q.i - a.i; if (pista.cerrado && d < -pista.n / 2) d += pista.n; q.d = d * 3 - (a.s - a.i * 3); return q.fin + (q.fin < a.i && pista.cerrado && d > 0 ? pista.n : 0) >= a.i && q.d < 60 + Math.max(0, a.vf) * 3.2 && q.d > -80; });
   const cx = w / 2;
@@ -381,7 +398,7 @@ function cuadro(dt) {
   for (let j = 0; j < nv(); j++) {
     const V = vistas[j], a = autos[j], D = a.d; V.vel += (lim(Math.abs(a.vf) / 48, 0, 1) - V.vel) * Math.min(1, dt * 4);
     for (const o of mundo.grupo.children) if (o.userData.menudo) o.visible = o.boundingSphere.center.distanceTo(V.cam.position) < 360;
-    lapiz.dibujar(escena, V.cam, v3.set(D.x + Math.cos(D.th) * lejos, D.y, D.z + Math.sin(D.th) * lejos), t, estado === 'corriendo' ? V.vel : 0, V.rect);
+    despejar(j); lapiz.dibujar(escena, V.cam, v3.set(D.x + Math.cos(D.th) * lejos, D.y, D.z + Math.sin(D.th) * lejos), t, estado === 'corriendo' ? V.vel : 0, V.rect);
   }
   tableroDibujar(dt);
 }

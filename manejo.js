@@ -99,10 +99,18 @@ function tiempoRef(pista, ideal) {
   for (let i = 0; i < Math.round(meta / 3); i++) { const j = pista.en(i0 + i), ac = Math.min(195 / Math.max(v, 4), (pista.sup[j] ? .8 : 1.12) * G * .66) - v * v * .00165; v = Math.min(ideal.v[j], Math.sqrt(v * v + 2 * ac * 3)); s += 3 / Math.max(v, 1); }
   return s;
 }
-// Ayuda de frenado: suelta el acelerador y frena sola si se llega pasado a la curva
+// Ayuda para quien recién empieza: frena sola si se llega pasado a la curva y acompaña la dirección, menos cuando se dobla a propósito para el otro lado
 function ayudar(a, c, pista, ideal) {
+  if (a.vf > 3) { const q = piloto(a, pista, ideal, 1).giro; c.giro = lim(c.giro + q * (c.giro * q < 0 ? .12 : .4), -1, 1); }
   const va = Math.max(a.vf, 0); let v = 60; for (let k = 0; k < 5; k++) v = Math.min(v, ideal.v[pista.en(a.i + k)]); v *= .93;
   if (va > v + 1) { c.gas = 0; c.freno = Math.max(c.freno, lim((va - v) * .22, 0, 1)); } return c;
+}
+// Hasta dónde sirve girar a cada velocidad: más allá, las cubiertas no dan más
+const tope = v => { const av = Math.max(8, Math.abs(v)); return Math.min(1, 1.45 * G * L / .62 * (1 + Math.pow(av / 15, 1.55)) / (av * av)); };
+// Dirección con teclas o con los dedos: llega al tope en 0,12 s y vuelve en la mitad, así un toque corto corrige y no sacude
+function volante(g, tecla, v, dt) {
+  const m = tope(v), obj = tecla * m, vuelve = obj * g < 0 || Math.abs(obj) < Math.abs(g), q = m * dt / (vuelve ? .06 : .12);
+  return g + lim(obj - g, -q, q);
 }
 function piloto(a, pista, ideal, nivel, autos) {
   const va = Math.max(a.vf, 0), ad = 2 + Math.round((3.2 + va * .33) / 3), i = pista.en(a.i + ad), p = pista.eje[i], t = pista.tan[i];
@@ -113,5 +121,5 @@ function piloto(a, pista, ideal, nivel, autos) {
   let v = 60; for (let k = 0; k < 4; k++) v = Math.min(v, ideal.v[pista.en(a.i + k)]); v *= nivel;
   return { giro: lim(err * (2.1 + va * .07) - a.r * .08, -1, 1), gas: va < v ? lim((v - va) * .5, .1, 1) : 0, freno: va > v + .8 ? lim((va - v) * .22, 0, 1) : 0, mano: false, fuerza: nivel > 1 ? 1 : .8 + nivel * .2 };
 }
-window.Manejo = { AUTOS, tiempoRef, ayudar, DT, nuevoAuto, ubicar, paso, chocar, lineaIdeal, piloto, lim };
+window.Manejo = { AUTOS, tiempoRef, ayudar, tope, volante, DT, nuevoAuto, ubicar, paso, chocar, lineaIdeal, piloto, lim };
 })();
