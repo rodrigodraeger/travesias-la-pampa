@@ -60,7 +60,7 @@ function formar() {
   autos = Array.from({ length: cuantos }, (_, k) => {
     const puesto = k < jug ? cuantos - 1 - k : k - jug, a = M.nuevoAuto(pista, i0 - Math.floor(puesto / 2) * 3, cuantos === 1 ? 0 : puesto % 2 ? 2.2 : -2.2); // quienes juegan largan al fondo
     if (pista.cerrado) a.vuelta = -1; a.k = k; a.nivel = k < jug ? 1 : (jug === 2 ? [.97, .93] : [.985, .955, .92])[k - jug] * NIVELES[nivel].riv; a.tipo = M.AUTOS[k < jug ? autoTipo[turnos ? 0 : k] : 0]; a.traza = []; a.desvio = [0, .5, -.6, .3][k];
-    M.ubicar(a, pista); a.y = pista.altura(a.x, a.z); a.fin = 0; a.vMax = 0; a.parciales = []; a.aviso = null; fijar(a); return a;
+    M.ubicar(a, pista); a.y = pista.altura(a.x, a.z); a.fin = 0; a.vMax = 0; a.parciales = []; a.aviso = null; a.acel = 0; fijar(a); return a;
   });
   modelos.forEach((m, k) => { m.grupo.visible = k < cuantos; const q = autos[k]?.tipo || M.AUTOS[0]; m.grupo.scale.setScalar(q.talle); m.caja.scale.y = q.alto; }); reloj = 0; llegada = []; orden = [...autos]; limite = 0; cierre = 0; polvo.forEach(p => p.v = 0); ih = 0; gh.setDrawRange(0, 0); vestir(1); for (let j = 0; j < 2; j++) camarita(1, true, j);
 }
@@ -161,28 +161,48 @@ function volver(a) { const i = pista.en(a.i), b = M.nuevoAuto(pista, i, ideal.o[
 /* ---- sonido: motor y piso, nada más ---- */
 const sonido = (() => {
   let cx, sal, mudo = false, voces = [];
-  const voz = b => { // un motor y su piso por cada persona que maneja
-    const fm = cx.createBiquadFilter(); fm.type = 'lowpass'; const gm = cx.createGain(); gm.gain.value = 0; const onda = cx.createWaveShaper(); onda.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 2.4)); fm.connect(onda).connect(gm).connect(sal);
+  const motor = () => {
+    const fm = cx.createBiquadFilter(); fm.type = 'lowpass'; const gm = cx.createGain(); gm.gain.value = 0; const onda = cx.createWaveShaper(); onda.curve = Float32Array.from({ length: 257 }, (_, i) => Math.tanh((i / 128 - 1) * 2.4)); const pan = cx.createStereoPanner(); fm.connect(onda).connect(gm).connect(pan).connect(sal);
     const o1 = cx.createOscillator(); o1.type = 'sawtooth'; const o2 = cx.createOscillator(); o2.type = 'square'; const g2 = cx.createGain(); g2.gain.value = .5; o1.connect(fm); o2.connect(g2).connect(fm); o1.start(); o2.start();
-    const nodo = () => { const s = cx.createBufferSource(); s.buffer = b; s.loop = true; s.start(); return s; };
-    const fr = cx.createBiquadFilter(); fr.type = 'lowpass'; const gr = cx.createGain(); gr.gain.value = 0; nodo().connect(fr).connect(gr).connect(sal);
-    const fd = cx.createBiquadFilter(); fd.type = 'bandpass'; fd.frequency.value = 1500; fd.Q.value = 1.4; const gd = cx.createGain(); gd.gain.value = 0; nodo().connect(fd).connect(gd).connect(sal);
-    return { o1, o2, fm, gm, gr, fr, gd };
+    return { o1, o2, fm, gm, pan };
   };
+  const conPiso = b => { // quien maneja oye además el piso, la goma y el piano de las curvas
+    const v = motor(), nodo = () => { const s = cx.createBufferSource(); s.buffer = b; s.loop = true; s.start(); return s; };
+    const fr = cx.createBiquadFilter(); fr.type = 'lowpass'; const gr = cx.createGain(); gr.gain.value = 0; nodo().connect(fr).connect(gr).connect(v.pan);
+    const fd = cx.createBiquadFilter(); fd.type = 'bandpass'; fd.frequency.value = 1500; fd.Q.value = 1.4; const gd = cx.createGain(); gd.gain.value = 0; nodo().connect(fd).connect(gd).connect(v.pan);
+    const op = cx.createOscillator(), gp = cx.createGain(); gp.gain.value = 0; op.connect(gp).connect(gr.gain); op.start();
+    return Object.assign(v, { fr, gr, gd, op, gp });
+  };
+  document.addEventListener('visibilitychange', () => { if (cx) document.hidden ? cx.suspend() : cx.resume(); }); // con la pestaña tapada no hay cuadros y el motor quedaría sonando
   return {
     arrancar() {
       if (cx) { cx.resume(); return; } cx = new AudioContext(); sal = cx.createGain(); sal.gain.value = mudo ? 0 : .5; sal.connect(cx.destination);
       const b = cx.createBuffer(1, cx.sampleRate * 2, cx.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = l * .72 + (Math.random() * 2 - 1) * .28; d[i] = l * 2; }
-      voces = [voz(b), voz(b)];
+      voces = [conPiso(b), conPiso(b), motor(), motor()];
     },
     callar() { mudo = !mudo; if (sal) sal.gain.value = mudo ? 0 : .5; decir(mudo ? 'Sonido apagado' : 'Sonido prendido'); },
-    mover(j, a, on) {
-      if (!cx) return; const { o1, o2, fm, gm, gr, fr, gd } = voces[j], n = cx.currentTime, p = (x, v) => x.setTargetAtTime(v, n, .05), f = 27 + marcha(a).rpm * 88 + a.gas * 4 + j * 3, k = jug === 2 ? .7 : 1; p(o1.frequency, f); p(o2.frequency, f * .502); p(fm.frequency, 260 + marcha(a).rpm * 900 + a.gas * 900);
-      p(gm.gain, on ? (.1 + a.gas * .1) * k : 0); p(gr.gain, on ? Math.min(.5, Math.abs(a.vf) * .011) * (a.enAire ? 0 : a.tierra ? 1 : .3) * k : 0); p(fr.frequency, 300 + Math.abs(a.vf) * (a.tierra ? 26 : 14)); p(gd.gain, on && a.patina > .4 && !a.tierra ? a.patina * .13 * k : 0);
+    mover(on) {
+      if (!cx) return; const n = cx.currentTime, p = (x, v) => x.setTargetAtTime(v, n, .05);
+      voces.forEach((z, k) => {
+        const a = autos[k], maneja = on && k < jug; if (z.gr && !maneja) for (const q of [z.gr, z.gd, z.gp]) p(q.gain, 0); if (!on || !a) return p(z.gm.gain, 0);
+        const { rpm, corte } = a.motor, gas = estado === 'cuenta' ? a.acel : a.gas, v = Math.abs(a.vf); let f = 27 + rpm * 88 + gas * 4 + k * 3, vol = (.1 + gas * .1) * (corte > 0 ? .35 : 1), lado = 0;
+        if (maneja) {
+          const q = jug === 2 ? .7 : 1, piano = pista.circuito && !a.enAire && v > 4 && Math.abs(Math.abs(a.off) - pista.hw - .5) < .9; vol *= q; if (jug === 2) lado = k ? .45 : -.45;
+          p(z.gr.gain, Math.min(.5, v * .011) * (a.enAire ? 0 : a.guadal ? 1.3 : a.tierra ? 1 : .3) * q); p(z.fr.frequency, 300 + v * (a.tierra ? 26 : 14)); p(z.gd.gain, a.patina > .4 && !a.tierra ? a.patina * .13 * q : 0); p(z.gp.gain, piano ? .16 * q : 0); p(z.op.frequency, 10 + v * .7);
+        } else { // un rival se oye según lo cerca que esté, del lado por el que viene y con el tono corrido por la velocidad
+          const o = autos.slice(0, jug).reduce((m, b) => Math.hypot(b.x - a.x, b.z - a.z) < Math.hypot(m.x - a.x, m.z - a.z) ? b : m), dx = a.x - o.x, dz = a.z - o.z, d = Math.hypot(dx, dz) + 1;
+          vol *= .9 / (1 + (d / 8) ** 2); f *= 340 / (340 + ((a.vx - o.vx) * dx + (a.vz - o.vz) * dz) / d); lado = lim((dz * Math.cos(o.th) - dx * Math.sin(o.th)) / (d + 3), -.8, .8);
+        }
+        p(z.o1.frequency, f); p(z.o2.frequency, f * .502); p(z.fm.frequency, 260 + rpm * 900 + gas * 900); p(z.gm.gain, vol); p(z.pan.pan, lado);
+      });
     },
   };
 })();
-const PASOS = [0, 14, 22, 31, 40, 52]; function marcha(a) { const v = Math.abs(a.vf); let g = 1; while (g < 5 && v > PASOS[g]) g++; const q = PASOS[g - 1] * .62; return { g: a.vf < -.5 ? 'R' : g, rpm: lim(.22 + .78 * (v - q) / (PASOS[g] - q), .2, 1) }; }
+// Sube de marcha al pasar el límite y baja recién 2,5 m/s por debajo, así no baila entre dos. En la largada el motor responde al acelerador.
+const PASOS = [0, 14, 22, 31, 40, 52]; function marcha(a, dt) {
+  const v = Math.abs(a.vf), m = a.motor ||= { n: 1, corte: 0, rpm: .22 }, antes = m.n; while (m.n < 5 && v > PASOS[m.n]) m.n++; while (m.n > 1 && v < PASOS[m.n - 1] - 2.5) m.n--; m.corte = m.n > antes ? .1 : m.corte - dt;
+  const q = PASOS[m.n - 1] * .62; m.g = a.vf < -.5 ? 'R' : m.n; m.rpm = estado === 'cuenta' ? m.rpm + (.22 + a.acel * .5 - m.rpm) * Math.min(1, dt * 7) : lim(.22 + .78 * (v - q) / (PASOS[m.n] - q), .2, 1);
+}
 
 /* ---- simulación ---- */
 // Mandos de consola: uno solo maneja el primer auto, o el segundo si se corre de a dos; con dos, uno cada cual
@@ -206,7 +226,7 @@ function simular() {
   const gente = autos.slice(0, jug), punta = Math.max(...gente.map(a => a.avance));
   autos.forEach(a => {
     let c; if (a.k < jug && !a.fin && estado !== 'fin' && !automatico) { c = mandos(a.k); if (nivel === 0) M.ayudar(a, c, pista, ideal); } else { let n = a.nivel; if (a.k >= jug) n *= 1 - lim((a.avance - punta) / 900, -.05, .09); c = M.piloto(a, pista, ideal, a.fin ? .55 : n, autos); }
-    if (estado === 'cuenta' || estado === 'espera') { c = { giro: 0, gas: 0, freno: 1, mano: true }; a.vx = a.vz = 0; }
+    if (estado === 'cuenta' || estado === 'espera') { a.acel = a.k < jug ? c.gas : Math.sin(t * 5 + a.k * 2) > .5 ? .7 : 0; c = { giro: 0, gas: 0, freno: 1, mano: true }; a.vx = a.vz = 0; }
     a.rebufo = c.rebufo = a.vf > 25 && autos.some(b => b !== a && b.avance - a.avance > 4 && b.avance - a.avance < 30 && Math.abs(b.off - a.off) < 1.5); // pegado atrás de otro auto el aire frena menos
     if (!pista.cerrado && a.fin) c = { giro: c.giro, gas: 0, freno: a.vf > 1 ? .8 : 0, mano: false };
     M.paso(a, c, pista); a.vMax = Math.max(a.vMax, a.vf);
@@ -322,7 +342,7 @@ function tableroDe(a, w, h, dt) {
   g.textBaseline = 'alphabetic';
   if (!esfera) armarEsfera(); const pon = (c, x, y) => g.drawImage(c, x, y, c.width / E, c.height / E);
   pon(esfera, 14, 12); g.save(); g.translate(114, 112); const v = Math.abs(a.vf) * 3.6, an = AI + (AF - AI) * Math.min(1.02, v / VM); g.strokeStyle = '#D0202A'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(Math.cos(an) * 34, Math.sin(an) * 34); g.lineTo(Math.cos(an) * 74, Math.sin(an) * 74); g.stroke();
-  g.fillStyle = TINTA; g.textAlign = 'center'; g.font = '900 40px Overpass'; g.fillText(Math.round(v), 0, 14); g.font = '700 13px Overpass'; g.fillText('km/h', 0, 30); g.font = '900 21px Overpass'; g.fillText(marcha(a).g, 0, 62); g.font = '700 11px Overpass'; g.fillText('marcha', 0, 74); if (a.rebufo) { g.font = '900 13px Overpass'; g.fillText('Rebufo', 0, -21); } g.restore();
+  g.fillStyle = TINTA; g.textAlign = 'center'; g.font = '900 40px Overpass'; g.fillText(Math.round(v), 0, 14); g.font = '700 13px Overpass'; g.fillText('km/h', 0, 30); g.font = '900 21px Overpass'; g.fillText(a.motor.g, 0, 62); g.font = '700 11px Overpass'; g.fillText('marcha', 0, 74); if (a.rebufo) { g.font = '900 13px Overpass'; g.fillText('Rebufo', 0, -21); } g.restore();
   if (jug === 2 || turnos) { const q = `${nombreDe(a.k)}, auto ${RIVALES[a.k].n}`; g.font = '900 19px Overpass'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#fff'; g.strokeText(q, 114, 233); g.fillStyle = TINTA; g.fillText(q, 114, 233); }
   // planilla
   if (!paginaPlanilla) paginaPlanilla = papel(236, 116, tarjeta); const px = w - 250; pon(paginaPlanilla, px, 12); g.fillStyle = TINTA; const fila = (q, r, y, gr = 17) => { g.font = '700 14px Overpass'; g.textAlign = 'left'; g.fillText(q, px + 18, y); g.font = `900 ${gr}px Overpass`; g.textAlign = 'right'; g.fillText(r, px + 218, y); };
@@ -408,7 +428,7 @@ function cuadro(dt) {
     vestir(dt); vestirFantasma(); moverPolvo(dt); for (const r of mundo.ruedas) r.rotation.x += dt * 1.6; for (let j = 0; j < nv(); j++) camarita(dt, false, j);
   }
   const anda = estado === 'corriendo' || estado === 'cuenta', lejos = quieto() ? 0 : 45;
-  for (let j = 0; j < 2; j++) sonido.mover(j, autos[j] || autos[0], anda && j < jug);
+  for (const a of autos) marcha(a, estado === 'pausa' ? 0 : dt); sonido.mover(anda);
   for (let j = 0; j < nv(); j++) {
     const V = vistas[j], a = autos[j], D = a.d; V.vel += (lim(Math.abs(a.vf) / 48, 0, 1) - V.vel) * Math.min(1, dt * 4);
     for (const o of mundo.grupo.children) if (o.userData.menudo) o.visible = o.boundingSphere.center.distanceTo(V.cam.position) < 360;
