@@ -32,6 +32,10 @@ const medalla = s => s <= ref * 1.03 ? 'oro' : s <= ref * 1.13 ? 'plata' : s <= 
 const clave = id => id + (fiesta ? '|' + fiesta : ''); // cada festividad lleva su propia marca
 const fmt = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0').replace('.', ',')}`;
 
+// Lo que se dibuja queda entre el paso anterior de la física y el actual; sin esto el auto tiembla contra la cámara, porque la pantalla no va a 120 cuadros
+const fijar = a => { a.p = { x: a.x, y: a.y, z: a.z, th: a.th }; a.d = { ...a.p }; };
+const posar = u => { for (const a of autos) for (const q in a.d) a.d[q] = a.p[q] + (a[q] - a.p[q]) * u; };
+
 function cargar(id) {
   if (mundo) { escena.remove(mundo.grupo); mundo.soltar(); }
   tramo = TRAMOS.find(q => q.id === id); pista = trazarPista(tramo, fiesta); ideal = M.lineaIdeal(pista); ref = M.tiempoRef(pista, ideal) * (pista.cerrado ? tramo.vueltas : 1); fantasma = guardado._traza?.[clave(id)] || null;
@@ -42,7 +46,7 @@ function formar() {
   autos = Array.from({ length: cuantos }, (_, k) => {
     const puesto = k < jug ? cuantos - 1 - k : k - jug, a = M.nuevoAuto(pista, i0 - Math.floor(puesto / 2) * 3, cuantos === 1 ? 0 : puesto % 2 ? 2.2 : -2.2); // quienes juegan largan al fondo
     if (pista.cerrado) a.vuelta = -1; a.k = k; a.nivel = k < jug ? 1 : (jug === 2 ? [.97, .93] : [.985, .955, .92])[k - jug] * NIVELES[nivel].riv; a.tipo = M.AUTOS[k < jug ? autoTipo[turnos ? 0 : k] : 0]; a.traza = []; a.desvio = [0, .5, -.6, .3][k];
-    M.ubicar(a, pista); a.y = pista.altura(a.x, a.z); a.fin = 0; a.vMax = 0; a.parciales = []; a.aviso = null; return a;
+    M.ubicar(a, pista); a.y = pista.altura(a.x, a.z); a.fin = 0; a.vMax = 0; a.parciales = []; a.aviso = null; fijar(a); return a;
   });
   modelos.forEach((m, k) => { m.grupo.visible = k < cuantos; const q = autos[k]?.tipo || M.AUTOS[0]; m.grupo.scale.setScalar(q.talle); m.caja.scale.y = q.alto; }); reloj = 0; llegada = []; orden = [...autos]; limite = 0; cierre = 0; polvo.forEach(p => p.v = 0); vestir(1); for (let j = 0; j < 2; j++) camarita(1, true, j);
 }
@@ -129,7 +133,7 @@ addEventListener('keyup', e => { const m = (jug === 2 ? DOS : UNO)[e.code]; if (
 document.querySelectorAll('#dedos button').forEach(b => { const f = v => e => { e.preventDefault(); tec[0][b.dataset.k] = v; b.classList.toggle('on', !!v); }; b.addEventListener('pointerdown', f(1)); for (const q of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(q, f(0)); });
 $('#pausar').onclick = pausa; $('#largar').onclick = empezar; $('#fin-b').onclick = largar; $('#fin-c').onclick = alMenu;
 $('#fin-a').onclick = seguir;
-function volver(a) { const i = pista.en(a.i), b = M.nuevoAuto(pista, i, ideal.o[i]); Object.assign(a, { x: b.x, z: b.z, y: b.y, vy: 0, th: b.th, vx: 0, vz: 0, r: 0, giro: 0, hs: undefined, enAire: false }); a.quieto = 0; }
+function volver(a) { const i = pista.en(a.i), b = M.nuevoAuto(pista, i, ideal.o[i]); Object.assign(a, { x: b.x, z: b.z, y: b.y, vy: 0, th: b.th, vx: 0, vz: 0, r: 0, giro: 0, hs: undefined, enAire: false }); a.quieto = 0; fijar(a); }
 
 /* ---- sonido: motor y piso, nada más ---- */
 const sonido = (() => {
@@ -199,9 +203,9 @@ function simular() {
 }
 function vestir(dt) {
   autos.forEach((a, k) => {
-    const m = modelos[k], c = Math.cos(a.th), s = Math.sin(a.th), h = (f, l) => pista.altura(a.x + c * f - s * l, a.z + s * f + c * l), pi = Math.atan((h(1.3, 0) - h(-1.3, 0)) / 2.6), ro = Math.atan((h(0, .8) - h(0, -.8)) / 1.6), q = 1 - Math.exp(-dt * 12);
+    const m = modelos[k], D = a.d, c = Math.cos(D.th), s = Math.sin(D.th), h = (f, l) => pista.altura(D.x + c * f - s * l, D.z + s * f + c * l), pi = Math.atan((h(1.3, 0) - h(-1.3, 0)) / 2.6), ro = Math.atan((h(0, .8) - h(0, -.8)) / 1.6), q = 1 - Math.exp(-dt * 12);
     a.pi = a.pi === undefined ? pi : a.pi + ((a.enAire ? lim(a.vy * .03, -.2, .2) : pi) - a.pi) * q; a.ro = a.ro === undefined ? ro : a.ro + ((a.enAire ? a.ro : ro) - a.ro) * q;
-    m.grupo.position.set(a.x, a.y + .15, a.z); m.grupo.rotation.set(0, -a.th, 0); m.grupo.rotateZ(a.pi); m.grupo.rotateX(a.ro);
+    m.grupo.position.set(D.x, D.y + .15, D.z); m.grupo.rotation.set(0, -D.th, 0); m.grupo.rotateZ(a.pi); m.grupo.rotateX(a.ro);
     a.cab += ((a.gas - a.freno * 1.5) * .022 * (Math.abs(a.vf) > 1 ? 1 : .3) - a.cab) * q * .6; a.rol += (lim(a.r * a.vf * .0062, -.085, .085) - a.rol) * q * .7;
     const vib = a.enAire ? 0 : (a.tierra ? .014 : .004) * Math.min(1, Math.abs(a.vf) / 20); m.caja.rotation.set(a.rol, 0, a.cab); m.caja.position.y = Math.sin(t * 47 + k) * vib + (a.enAire ? .05 : 0);
     a.vr = (a.vr || 0) - a.vf * dt / .33; m.ruedas.forEach((r, i) => { r.eje.rotation.y = i < 2 ? -a.giro * .45 : 0; r.rueda.rotation.z = a.vr; r.eje.position.y = .33 + (a.enAire ? -.08 : Math.sin(t * 39 + i * 2) * vib); });
@@ -212,22 +216,22 @@ function vestir(dt) {
 // La mejor marca corre al lado: su posición sale de la traza guardada, sin choques
 function vestirFantasma() {
   const m = modelos[4], f = fantasma, yo = autos[0]; m.grupo.visible = false; if (!f || autos.length > 1 || estado !== 'corriendo') return;
-  const cs = reloj * 100; let q = 0; while (q * 2 + 2 < f.length && f[q * 2 + 2] <= cs) q++; if (cs < f[0] || q * 2 + 2 >= f.length) return;
+  const cs = (reloj - M.DT + resto) * 100; let q = 0; while (q * 2 + 2 < f.length && f[q * 2 + 2] <= cs) q++; if (cs < f[0] || q * 2 + 2 >= f.length) return;
   const u = (cs - f[q * 2]) / Math.max(1, f[q * 2 + 2] - f[q * 2]), s = (q + u) * 5, i = pista.en(Math.floor(s)), p = pista.eje[i], tg = pista.tan[i], off = (f[q * 2 + 1] + (f[q * 2 + 3] - f[q * 2 + 1]) * u) / 10, r = (s - Math.floor(s)) * 3;
   const x = p[0] + tg[0] * r - tg[1] * off, z = p[1] + tg[1] * r + tg[0] * off; if (Math.hypot(x - yo.x, z - yo.z) < 6) return;
   m.grupo.visible = true; m.grupo.position.set(x, pista.altura(x, z) + .15, z); m.grupo.rotation.set(0, -Math.atan2(tg[1], tg[0]), 0);
 }
 const contraMarca = a => { const f = fantasma, q = a.avance / 15, i = Math.floor(q); return !f || jug > 1 || q < 0 || i * 2 + 2 >= f.length ? null : reloj - (f[i * 2] + (f[i * 2 + 2] - f[i * 2]) * (q - i)) / 100; };
 function camarita(dt, ya, j) {
-  const V = vistas[j], { cam, camP, camM } = V, a = autos[j] || autos[0], asp = cam.aspect, ancha = asp > 2.4;
-  if (quieto()) { const w = t * .1 + 2.4, x = a.x + Math.cos(a.th + w) * 7.4, z = a.z + Math.sin(a.th + w) * 7.4, ancho = innerWidth > 900; camP.set(x, Math.max(a.y + 1.75, pista.altura(x, z) + .8), z); cam.position.copy(camP); cam.lookAt(a.x, a.y + 1, a.z); cam.fov = 50; if (ancho) cam.setViewOffset(innerWidth, innerHeight, -374, 0, innerWidth, innerHeight); else cam.clearViewOffset(); cam.updateProjectionMatrix(); return; }
-  cam.clearViewOffset(); const v = Math.hypot(a.vx, a.vz), rum = v > 4 && a.vf > 0 ? Math.atan2(a.vz, a.vx) : a.th; let d = Math.atan2(Math.sin(rum - a.th), Math.cos(rum - a.th)); const th = a.th + lim(d, -.7, .7) * .55, c = Math.cos(th), s = Math.sin(th);
-  if (camara === 2) { const b = Math.cos(a.th), e = Math.sin(a.th); cam.position.set(a.x + b * .35, a.y + 1.62, a.z + e * .35); cam.lookAt(a.x + b * 12, a.y + 1.3 + Math.tan(a.pi) * 11, a.z + e * 12); }
+  const V = vistas[j], { cam, camP, camM } = V, a = autos[j] || autos[0], D = a.d, asp = cam.aspect, ancha = asp > 2.4;
+  if (quieto()) { const w = t * .1 + 2.4, x = D.x + Math.cos(D.th + w) * 7.4, z = D.z + Math.sin(D.th + w) * 7.4, ancho = innerWidth > 900; camP.set(x, Math.max(D.y + 1.75, pista.altura(x, z) + .8), z); cam.position.copy(camP); cam.lookAt(D.x, D.y + 1, D.z); cam.fov = 50; if (ancho) cam.setViewOffset(innerWidth, innerHeight, -374, 0, innerWidth, innerHeight); else cam.clearViewOffset(); cam.updateProjectionMatrix(); return; }
+  cam.clearViewOffset(); const v = Math.hypot(a.vx, a.vz), rum = v > 4 && a.vf > 0 ? Math.atan2(a.vz, a.vx) : a.th; let d = Math.atan2(Math.sin(rum - a.th), Math.cos(rum - a.th)); const th = D.th + lim(d, -.7, .7) * .55, c = Math.cos(th), s = Math.sin(th);
+  if (camara === 2) { const b = Math.cos(D.th), e = Math.sin(D.th); cam.position.set(D.x + b * .35, D.y + 1.62, D.z + e * .35); cam.lookAt(D.x + b * 12, D.y + 1.3 + Math.tan(a.pi) * 11, D.z + e * 12); }
   else {
-    const dist = camara ? 8.6 : ancha ? 6.6 : 5.9, alto = camara ? 3.5 : ancha ? 1.8 : 2.25, x = a.x - c * dist, z = a.z - s * dist, k = ya ? 1 : 1 - Math.exp(-dt * 9), y = Math.max(a.y + alto - a.pi * 3, pista.altura(x, z) + 1.1);
-    if (ya) { camP.set(x, y, z); camM.set(a.x + c * 5, a.y + 1, a.z + s * 5); }
+    const dist = camara ? 8.6 : ancha ? 6.6 : 5.9, alto = camara ? 3.5 : ancha ? 1.8 : 2.25, x = D.x - c * dist, z = D.z - s * dist, k = ya ? 1 : 1 - Math.exp(-dt * 9), y = Math.max(D.y + alto - a.pi * 3, pista.altura(x, z) + 1.1);
+    if (ya) { camP.set(x, y, z); camM.set(D.x + c * 5, D.y + 1, D.z + s * 5); }
     camP.x += a.vx * dt * (ya ? 0 : 1); camP.z += a.vz * dt * (ya ? 0 : 1); camP.x += (x - camP.x) * k; camP.z += (z - camP.z) * k; camP.y += (y - camP.y) * k * .7;
-    camM.set(a.x + c * 5, camM.y + (a.y + 1 - camM.y) * (ya ? 1 : k), a.z + s * 5); cam.position.copy(camP); cam.lookAt(camM);
+    camM.set(D.x + c * 5, camM.y + (D.y + 1 - camM.y) * (ya ? 1 : k), D.z + s * 5); cam.position.copy(camP); cam.lookAt(camM);
   }
   if (V.temblor > 0) { cam.position.x += (Math.random() - .5) * V.temblor * .3; cam.position.y += (Math.random() - .5) * V.temblor * .3; V.temblor -= dt * 2.5; }
   // en una vista muy apaisada se conserva el ángulo horizontal y se achica el vertical
@@ -357,16 +361,16 @@ function cuadro(dt) {
   botonesPad();
   if (estado !== 'pausa') {
     if (estado === 'cuenta' && (cuenta -= dt) <= 0) estado = 'corriendo';
-    if (estado !== 'menu') { resto += dt; while (resto >= M.DT) { simular(); resto -= M.DT; } }
+    if (estado !== 'menu') { resto += dt; while (resto >= M.DT) { for (const a of autos) for (const q in a.p) a.p[q] = a[q]; simular(); resto -= M.DT; } posar(resto / M.DT); }
     for (const a of autos.slice(0, jug)) a.quietoYo = estado === 'corriendo' && !a.fin && Math.abs(a.vf) < 1.2 && reloj > 4 ? (a.quietoYo || 0) + dt : 0;
     vestir(dt); vestirFantasma(); moverPolvo(dt); for (const r of mundo.ruedas) r.rotation.x += dt * 1.6; for (let j = 0; j < nv(); j++) camarita(dt, false, j);
   }
   const anda = estado === 'corriendo' || estado === 'cuenta', lejos = quieto() ? 0 : 45;
   for (let j = 0; j < 2; j++) sonido.mover(j, autos[j] || autos[0], anda && j < jug);
   for (let j = 0; j < nv(); j++) {
-    const V = vistas[j], a = autos[j]; V.vel += (lim(Math.abs(a.vf) / 48, 0, 1) - V.vel) * Math.min(1, dt * 4);
+    const V = vistas[j], a = autos[j], D = a.d; V.vel += (lim(Math.abs(a.vf) / 48, 0, 1) - V.vel) * Math.min(1, dt * 4);
     for (const o of mundo.grupo.children) if (o.userData.menudo) o.visible = o.boundingSphere.center.distanceTo(V.cam.position) < 360;
-    lapiz.dibujar(escena, V.cam, v3.set(a.x + Math.cos(a.th) * lejos, a.y, a.z + Math.sin(a.th) * lejos), t, estado === 'corriendo' ? V.vel : 0, V.rect);
+    lapiz.dibujar(escena, V.cam, v3.set(D.x + Math.cos(D.th) * lejos, D.y, D.z + Math.sin(D.th) * lejos), t, estado === 'corriendo' ? V.vel : 0, V.rect);
   }
   tableroDibujar(dt);
 }
