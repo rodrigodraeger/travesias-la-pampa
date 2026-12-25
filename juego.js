@@ -54,7 +54,8 @@ let guardado = {}; try { guardado = JSON.parse(localStorage.getItem('travesias2'
 const guardar = () => { try { localStorage.setItem('travesias2', JSON.stringify(guardado)); } catch { /* sin almacenamiento */ } };
 const medalla = s => s <= ref * 1.03 ? 'oro' : s <= ref * 1.13 ? 'plata' : s <= ref * 1.27 ? 'bronce' : '';
 const clave = id => id + (fiesta ? '|' + fiesta : ''); // cada festividad lleva su propia marca
-const fmt = s => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, '0').replace('.', ',')}`, dif = s => s.toFixed(2).replace('.', ',');
+const cent = s => Math.round(s * 100) / 100; // los tiempos valen en centésimas, así las sumas y las diferencias dan igual que a mano
+const fmt = s => { const c = Math.round(s * 100), d = q => String(q).padStart(2, '0'); return `${Math.floor(c / 6000)}:${d(Math.floor(c / 100) % 60)},${d(c % 100)}`; }, dif = s => s.toFixed(2).replace('.', ',');
 
 // Lo que se dibuja queda entre el paso anterior de la física y el actual; sin esto el auto tiembla contra la cámara, porque la pantalla no va a 120 cuadros
 const fijar = a => { a.p = { x: a.x, y: a.y, z: a.z, th: a.th }; a.d = { ...a.p }; };
@@ -103,8 +104,8 @@ function seguir() {
 // Tiempos de los cuatro de la etapa. En un tramo abierto los rivales corren aparte, como en un rally, y en una carrera se estima lo que le falta a quien no llegó.
 function resultado() {
   const meta = pista.cerrado ? tramo.vueltas * pista.largo : (pista.n - 14) * 3, r = azarCon(TRAMOS.indexOf(tramo) * 31 + nivel + 7);
-  const res = autos.map(a => ({ k: a.k, t: a.fin || (a.k < jug ? null : reloj + (meta - a.avance) / Math.max(12, a.avance / reloj)) }));
-  for (let k = autos.length; k < 4; k++) res.push({ k, t: ref * NIVELES[nivel].f[k - jug] * (1 + (r() - .5) * .03) });
+  const res = autos.map(a => ({ k: a.k, t: a.fin || (a.k < jug ? null : cent(reloj + (meta - a.avance) / Math.max(12, a.avance / reloj))) }));
+  for (let k = autos.length; k < 4; k++) res.push({ k, t: cent(ref * NIVELES[nivel].f[k - jug] * (1 + (r() - .5) * .03)) });
   return res.sort((a, b) => (a.t ?? 1e9) - (b.t ?? 1e9));
 }
 function anotar(a) { // marca del tramo, con su fantasma, su medalla y la tabla con nombres
@@ -257,10 +258,10 @@ function simular() {
   if (estado === 'corriendo') {
     reloj += M.DT;
     if (pista.cerrado) for (const a of gente) { const v = Math.floor(a.avance / pista.largo); if (v > a.parciales.length && v < tramo.vueltas) { a.parciales.push(reloj); decir(`Vuelta ${v} en ${fmt(reloj - (a.parciales[v - 2] || 0))}`, a.k); } }
-    for (const a of autos) if (!a.fin && a.avance >= meta) { a.fin = reloj; llegada.push(a); if (a.k < jug && gente.some(b => !b.fin)) { limite = reloj + 45; decir(nombreDe(a.k) + ' ya llegó', 1 - a.k); } } // quien queda en carrera tiene 45 segundos
+    for (const a of autos) if (!a.fin && a.avance >= meta) { a.fin = cent(reloj); llegada.push(a); if (a.k < jug && gente.some(b => !b.fin)) { limite = reloj + 45; decir(nombreDe(a.k) + ' ya llegó', 1 - a.k); } } // quien queda en carrera tiene 45 segundos
     const todos = gente.every(a => a.fin), vencido = limite && reloj > limite;
     if (!cierre && (todos || vencido)) cierre = reloj + (todos ? .9 : 0); if (cierre && reloj >= cierre) terminar();
-  } else if (estado === 'fin') { reloj += M.DT; for (const a of autos) if (!a.fin && a.k >= jug && a.avance >= meta) { a.fin = reloj; llegada.push(a); } }
+  } else if (estado === 'fin') { reloj += M.DT; for (const a of autos) if (!a.fin && a.k >= jug && a.avance >= meta) { a.fin = cent(reloj); llegada.push(a); } }
   orden = [...autos].sort((a, b) => (a.fin && b.fin ? a.fin - b.fin : a.fin ? -1 : b.fin ? 1 : b.avance - a.avance));
 }
 function vestir(dt) {
@@ -293,13 +294,13 @@ function camarita(dt, ya, j) {
   // la vista se adelanta hacia donde va el camino, se inclina apenas en la curva, y el auto se aleja al acelerar y se acerca al frenar
   const f = pista.tan[pista.en(a.i + 3 + Math.round(v * .3))], da = ang(Math.atan2(f[1], f[0]) - D.th), suave = (q, n, r) => V[q] += (n - V[q]) * (ya ? 1 : 1 - Math.exp(-dt * r)); suave('mira', a.vf > 4 && Math.abs(da) < 1.9 ? lim(da, -.7, .7) * .28 : 0, 3.2); suave('rolido', calma.matches ? 0 : lim(a.r * a.vf * .0017, -.022, .022), 5);
   suave('empuje', ya || a.enAire ? 0 : lim((a.vf - V.vf) / Math.max(dt, .001) * .06, -.6, .45), 3.5); V.vf = a.vf;
+  const dist = (camara ? 8.6 : ancha ? 6.6 : 5.9) + V.empuje, alto = camara ? 3.5 : ancha ? 1.8 : 2.25, x = D.x - c * dist, z = D.z - s * dist, k = ya ? 1 : 1 - Math.exp(-dt * 9), y = Math.max(D.y + alto - a.pi * 3, pista.altura(x, z) + 1.1);
+  if (ya) { camP.set(x, y, z); camM.set(D.x + c * 5, D.y + 1, D.z + s * 5); }
+  camP.x += a.vx * dt * (ya ? 0 : 1); camP.z += a.vz * dt * (ya ? 0 : 1); camP.x += (x - camP.x) * k; camP.z += (z - camP.z) * k; camP.y += (y - camP.y) * k * .7;
+  camM.set(D.x + c * 5, camM.y + (D.y + 1 - camM.y) * (ya ? 1 : k), D.z + s * 5);
+  // desde el capó también se calcula la de atrás: si no, al volver con C llegaba volando desde la largada
   if (camara === 2) { const b = Math.cos(D.th), e = Math.sin(D.th); cam.position.set(D.x + b * .35, D.y + 1.62, D.z + e * .35); cam.lookAt(D.x + b * 12, D.y + 1.3 + Math.tan(a.pi) * 11, D.z + e * 12); }
-  else {
-    const dist = (camara ? 8.6 : ancha ? 6.6 : 5.9) + V.empuje, alto = camara ? 3.5 : ancha ? 1.8 : 2.25, x = D.x - c * dist, z = D.z - s * dist, k = ya ? 1 : 1 - Math.exp(-dt * 9), y = Math.max(D.y + alto - a.pi * 3, pista.altura(x, z) + 1.1);
-    if (ya) { camP.set(x, y, z); camM.set(D.x + c * 5, D.y + 1, D.z + s * 5); }
-    camP.x += a.vx * dt * (ya ? 0 : 1); camP.z += a.vz * dt * (ya ? 0 : 1); camP.x += (x - camP.x) * k; camP.z += (z - camP.z) * k; camP.y += (y - camP.y) * k * .7;
-    camM.set(D.x + c * 5, camM.y + (D.y + 1 - camM.y) * (ya ? 1 : k), D.z + s * 5); cam.position.copy(camP); cam.lookAt(camM);
-  }
+  else { cam.position.copy(camP); cam.lookAt(camM); }
   cam.rotateOnWorldAxis(Y, -V.mira); cam.rotateZ(-V.rolido);
   if (a.tierra && !a.enAire && !calma.matches) { const q = (a.guadal ? .03 : .011) * Math.min(1, v / 22); cam.position.y += (Math.sin(t * 53) + Math.sin(t * 34 + 1) * .7) * q; } // la tierra se siente en la vista
   if (V.temblor > 0 && !calma.matches) { cam.position.x += (Math.random() - .5) * V.temblor * .3; cam.position.y += (Math.random() - .5) * V.temblor * .3; V.temblor -= dt * 2.5; }
