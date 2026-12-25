@@ -114,7 +114,8 @@ function terminar() {
   panel(titulo, sub, f.join(''), comp ? (final ? 'Jugar la revancha' : turnos ? 'Largar: ' + turnos[quien] : 'Largar el tramo siguiente') : `Seguir: ${z.loc}, ${ROTULO[z.tipo].toLowerCase()}`, !comp, comp ? (final ? 'Volver al menú' : 'Dejar el torneo') : 'Elegir otro tramo');
 }
 const siguiente = () => TRAMOS[(TRAMOS.indexOf(tramo) + 1) % TRAMOS.length];
-function pausa() { if (estado === 'corriendo' && !cierre) { estado = 'pausa'; panel('Pausa', '', '', 'Seguir corriendo', !comp, comp ? 'Dejar el torneo' : 'Elegir otro tramo'); document.body.classList.remove('jugando'); $('#fin-a').focus(); } else if (estado === 'pausa') { estado = 'corriendo'; $('#fin').hidden = true; document.body.classList.add('jugando'); document.activeElement.blur(); } }
+let previo; // a qué se vuelve al salir de la pausa: la cuenta o la carrera
+function pausa() { if ((estado === 'corriendo' || estado === 'cuenta') && !cierre) { previo = estado; estado = 'pausa'; panel('Pausa', '', '', 'Seguir corriendo', !comp, comp ? 'Dejar el torneo' : 'Elegir otro tramo'); document.body.classList.remove('jugando'); $('#fin-a').focus(); } else if (estado === 'pausa') { estado = previo; $('#fin').hidden = true; document.body.classList.add('jugando'); document.activeElement.blur(); } }
 
 /* ---- mandos ---- */
 const tec = [{}, {}], soltar = () => { for (const q of tec) for (const k in q) q[k] = 0; };
@@ -129,9 +130,17 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyC') camara = (camara + 1) % 3; if (e.code === 'KeyM') sonido.callar(); if (e.code === 'KeyF') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
   if (e.code === 'Escape' || e.code === 'KeyP') pausa(); if (e.code === 'Enter' && !enBoton) { if (estado === 'menu') empezar(); else if ((estado === 'fin' || estado === 'espera') && t - panelT > 1.2) seguir(); }
 });
-addEventListener('keyup', e => { const m = (jug === 2 ? DOS : UNO)[e.code]; if (m) tec[m[0]][m[1]] = 0; }); addEventListener('blur', () => { soltar(); if (estado === 'corriendo') pausa(); });
-document.querySelectorAll('#dedos button').forEach(b => { const f = v => e => { e.preventDefault(); tec[0][b.dataset.k] = v; b.classList.toggle('on', !!v); }; b.addEventListener('pointerdown', f(1)); for (const q of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(q, f(0)); });
-$('#pausar').onclick = pausa; $('#largar').onclick = empezar; $('#fin-b').onclick = largar; $('#fin-c').onclick = alMenu;
+addEventListener('keyup', e => { const m = (jug === 2 ? DOS : UNO)[e.code]; if (m) tec[m[0]][m[1]] = 0; }); addEventListener('blur', () => { soltar(); if (estado === 'corriendo' || estado === 'cuenta') pausa(); });
+// Cada mitad de los botones es una sola zona y vale el más cercano: el pulgar se desliza de uno a otro y no se pierde si se corre para arriba
+const dedo = matchMedia('(pointer: coarse)');
+document.querySelectorAll('#dedos div').forEach(z => {
+  const bs = [...z.children], en = new Map(), marcar = () => { for (const b of bs) { const on = [...en.values()].includes(b); tec[0][b.dataset.k] = on ? 1 : 0; b.classList.toggle('on', on); } };
+  const cerca = e => bs.reduce((m, b) => { const r = b.getBoundingClientRect(), d = r.width ? Math.abs(e.clientX - r.left - r.width / 2) : 1e9; return d < m[0] ? [d, b] : m; }, [1e9])[1];
+  z.addEventListener('pointerdown', e => { e.preventDefault(); z.setPointerCapture(e.pointerId); en.set(e.pointerId, cerca(e)); marcar(); });
+  z.addEventListener('pointermove', e => { if (en.has(e.pointerId)) { en.set(e.pointerId, cerca(e)); marcar(); } });
+  z.addEventListener('lostpointercapture', e => { en.delete(e.pointerId); marcar(); });
+});
+$('#pausar').onclick = pausa; $('#volver').onclick = () => { if (estado === 'corriendo') volver(autos[0]); }; $('#largar').onclick = empezar; $('#fin-b').onclick = largar; $('#fin-c').onclick = alMenu;
 $('#fin-a').onclick = seguir;
 function volver(a) { const i = pista.en(a.i), b = M.nuevoAuto(pista, i, ideal.o[i]); Object.assign(a, { x: b.x, z: b.z, y: b.y, vy: 0, th: b.th, vx: 0, vz: 0, r: 0, giro: 0, hs: undefined, enAire: false }); a.quieto = 0; fijar(a); }
 
@@ -173,8 +182,8 @@ const antesPad = {};
 function botonesPad() {
   for (const p of pads()) {
     const ya = antesPad[p.index] || [], ap = i => p.buttons[i]?.pressed && !ya[i], j = [0, 1].find(q => padDe(q) === p) ?? 0;
-    if (estado === 'corriendo') { if (ap(9)) pausa(); if (ap(3) && autos[j]) volver(autos[j]); if (ap(5)) camara = (camara + 1) % 3; }
-    else if (ap(9) || ap(0)) { if (estado === 'menu') empezar(); else if (estado !== 'cuenta' && t - panelT > 1) seguir(); }
+    if (estado === 'corriendo' || estado === 'cuenta') { if (ap(9)) pausa(); if (ap(3) && estado === 'corriendo') volver(autos[j]); if (ap(5)) camara = (camara + 1) % 3; }
+    else if (ap(9) || ap(0)) { if (estado === 'menu') empezar(); else if (t - panelT > 1) seguir(); }
     antesPad[p.index] = p.buttons.map(b => b.pressed);
   }
 }
@@ -260,6 +269,7 @@ function medir() {
   const vw = dos && !apilar ? Math.ceil(W / 2) : W, vh = dos && apilar ? Math.ceil(H / 2) : H;
   vistas.forEach((V, j) => { V.rect = [j && dos && !apilar ? W - vw : 0, j && dos && apilar ? H - vh : 0, vw, vh]; V.cam.aspect = vw / vh; V.cam.updateProjectionMatrix(); });
   tab.width = W * dpr; tab.height = H * dpr; E = dpr * lim(Math.min(vh / 800, vw / 900), .62, 1.5);
+  $('#arriba').style.top = Math.round((yCartel(0) + 42) * E / dpr) + 'px';
   lapiz.medir(W, H, Math.min(devicePixelRatio || 1, 1.5) * calidad, vw, vh); mapaChico = esfera = null; paginaPlanilla = null; for (const q of pista.notas) q.hoja = null;
 }
 let calidad = 1, paginaPlanilla = null;
@@ -279,12 +289,13 @@ function tableroDibujar(dt) {
   for (let j = 0; j < jug; j++) { const R = vistas[j].rect; g.save(); g.setTransform(E, 0, 0, E, R[0] * d, R[1] * d); g.beginPath(); g.rect(0, 0, R[2] * d / E, R[3] * d / E); g.clip(); tableroDe(autos[j], R[2] * d / E, R[3] * d / E, dt); g.restore(); }
   if (jug === 2) { const R = vistas[1].rect; g.setTransform(d, 0, 0, d, 0, 0); g.lineCap = g.lineJoin = 'round'; for (const [gr, col] of [[8, '#fff'], [2.8, TINTA]]) { g.strokeStyle = col; g.lineWidth = gr; g.beginPath(); raya.forEach(([u, v], i) => { const x = R[0] ? R[0] + v : u * W, y = R[0] ? u * H : R[1] + v; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); } }
 }
+// cartel de la calle: abajo a la izquierda, o debajo del velocímetro si los dedos o el ancho no dejan lugar
+const yCartel = h => innerWidth < 700 || dedo.matches ? 214 + (turnos ? 30 : 0) : h - 50;
 function tableroDe(a, w, h, dt) {
   g.textBaseline = 'alphabetic';
   if (!esfera) armarEsfera(); const pon = (c, x, y) => g.drawImage(c, x, y, c.width / E, c.height / E);
   pon(esfera, 14, 12); g.save(); g.translate(114, 112); const v = Math.abs(a.vf) * 3.6, an = AI + (AF - AI) * Math.min(1.02, v / VM); g.strokeStyle = '#D0202A'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(Math.cos(an) * 34, Math.sin(an) * 34); g.lineTo(Math.cos(an) * 74, Math.sin(an) * 74); g.stroke();
-  g.fillStyle = TINTA; g.textAlign = 'center'; g.font = '900 40px Overpass'; g.fillText(Math.round(v), 0, 14); g.font = '700 13px Overpass'; g.fillText('km/h', 0, 30); g.font = '900 21px Overpass'; g.fillText(marcha(a).g, 0, 62); g.font = '700 11px Overpass'; g.fillText('marcha', 0, 74); g.restore();
-  if (a.rebufo) { g.font = '900 17px Overpass'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#fff'; g.strokeText('Rebufo', 114, jug === 2 || turnos ? 256 : 233); g.fillStyle = TINTA; g.fillText('Rebufo', 114, jug === 2 || turnos ? 256 : 233); }
+  g.fillStyle = TINTA; g.textAlign = 'center'; g.font = '900 40px Overpass'; g.fillText(Math.round(v), 0, 14); g.font = '700 13px Overpass'; g.fillText('km/h', 0, 30); g.font = '900 21px Overpass'; g.fillText(marcha(a).g, 0, 62); g.font = '700 11px Overpass'; g.fillText('marcha', 0, 74); if (a.rebufo) { g.font = '900 13px Overpass'; g.fillText('Rebufo', 0, -21); } g.restore();
   if (jug === 2 || turnos) { const q = `${nombreDe(a.k)}, auto ${RIVALES[a.k].n}`; g.font = '900 19px Overpass'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 5; g.strokeStyle = '#fff'; g.strokeText(q, 114, 233); g.fillStyle = TINTA; g.fillText(q, 114, 233); }
   // planilla
   if (!paginaPlanilla) paginaPlanilla = papel(236, 116, tarjeta); const px = w - 250; pon(paginaPlanilla, px, 12); g.fillStyle = TINTA; const fila = (q, r, y, gr = 17) => { g.font = '700 14px Overpass'; g.textAlign = 'left'; g.fillText(q, px + 18, y); g.font = `900 ${gr}px Overpass`; g.textAlign = 'right'; g.fillText(r, px + 218, y); };
@@ -309,13 +320,13 @@ function tableroDe(a, w, h, dt) {
     g.font = '400 16px Overpass'; g.fillText(`${nota.d > 6 ? 'En ' + Math.round(nota.d / 10) * 10 + ' m' : 'Ahora'}${nota.calle ? ', por ' + nota.calle : ''}`, x + 100, y + 68, an2 - 116);
   }
   // cartel de la calle por la que vas
-  const calle = pista.nombreEn(a.i); if (calle) { g.font = '700 17px Overpass'; const l = g.measureText(calle).width + 28, y = innerWidth < 700 || matchMedia('(pointer: coarse)').matches ? 214 : h - 50 - (jug === 2 && a.k === 0 && vistas[1].rect[1] ? 6 : 0); g.fillStyle = '#1E5FA8'; g.beginPath(); g.roundRect(18, y, l, 34, 4); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.6; g.beginPath(); g.roundRect(21, y + 3, l - 6, 28, 2.5); g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(calle, 32, y + 23.5); }
+  const calle = pista.nombreEn(a.i); if (calle) { g.font = '700 17px Overpass'; const l = g.measureText(calle).width + 28, y = yCartel(h) - (jug === 2 && a.k === 0 && vistas[1].rect[1] ? 6 : 0); g.fillStyle = '#1E5FA8'; g.beginPath(); g.roundRect(18, y, l, 34, 4); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.6; g.beginPath(); g.roundRect(21, y + 3, l - 6, 28, 2.5); g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText(calle, 32, y + 23.5); }
   const grande = (q, tam, y) => { g.textAlign = 'center'; g.font = `900 ${tam}px Overpass`; g.lineJoin = 'round'; g.lineWidth = tam * .16; g.strokeStyle = '#fff'; g.strokeText(q, cx, y, w - 40); g.fillStyle = TINTA; g.fillText(q, cx, y, w - 40); };
   if (estado === 'cuenta') { grande(cuenta > 3 ? tramo.loc : Math.ceil(cuenta), cuenta > 3 ? 84 : 170, h * .5); if (cuenta > 3) grande(tramo.nombre + (fiesta ? ', en ' + pista.fiesta.nombre : ''), 34, h * .5 + 48); if (jug === 2) grande(a.k ? 'Jugador 2: flechas y Enter' : 'Jugador 1: W A S D y espacio', 30, h * .88); else if (fantasma && autos.length === 1) grande('El auto gris con la M es la mejor marca', 26, h * .88); }
   else if (reloj < .9) grande('Dale', 130, h * .5);
   const c = pista.tan[a.i], contra = a.vx * c[0] + a.vz * c[1] < -4;
   if (a.fin && estado === 'corriendo') grande('Llegaste en ' + fmt(a.fin), 46, h * .36);
-  else if (contra) grande('Vas al revés', 54, h * .42); else if (a.quietoYo > 2.5) grande(`Apretá ${jug === 2 && a.k ? 'Retroceso' : 'R'} para volver al camino`, 34, h * .42);
+  else if (contra) grande('Vas al revés', 54, h * .42); else if (a.quietoYo > 2.5) grande(dedo.matches ? 'Tocá Volver para seguir por el camino' : `Apretá ${jug === 2 && a.k ? 'Retroceso' : 'R'} para volver al camino`, 34, h * .42);
   else if (a.aviso) { grande(a.aviso.q, 38, h * .3); if ((a.aviso.t -= dt) < 0) a.aviso = null; }
   if (limite && !a.fin) grande(`Te quedan ${Math.max(0, Math.ceil(limite - reloj))} segundos`, 30, h * .2);
 }
@@ -352,7 +363,7 @@ for (const [q, k] of [['#auto', 0], ['#auto2', 1]]) $(q).addEventListener('chang
 const leerNombres = () => { nombres = $('#nombres').value.split(/[,;]/).map(q => q.trim().slice(0, 14)).filter(Boolean).slice(0, 8); };
 $('#nombres').addEventListener('change', () => { leerNombres(); listar(); recordar(); });
 $('#modo').addEventListener('click', e => { const b = e.target.closest('button'); if (b) ponerModo(b.dataset.m); });
-{ const c = guardado._cfg; if (c) { nivel = c.nivel in NIVELES ? c.nivel : 1; serie = c.serie || ''; autoTipo = [0, 1].map(k => c.auto?.[k] in M.AUTOS ? c.auto[k] : 0); $('#nombres').value = c.nombres || ''; leerNombres(); modo = ['uno', 'dos', 'turnos'].includes(c.modo) && !matchMedia('(pointer: coarse)').matches ? c.modo : 'uno'; jug = modo === 'dos' ? 2 : 1; } }
+{ const c = guardado._cfg; if (c) { nivel = c.nivel in NIVELES ? c.nivel : 1; serie = c.serie || ''; autoTipo = [0, 1].map(k => c.auto?.[k] in M.AUTOS ? c.auto[k] : 0); $('#nombres').value = c.nombres || ''; leerNombres(); modo = ['uno', 'dos', 'turnos'].includes(c.modo) && !dedo.matches ? c.modo : 'uno'; jug = modo === 'dos' ? 2 : 1; } }
 
 /* ---- bucle ---- */
 let antes = 0, resto = 0, lentos = 0, media = .016, previa = 0, fijo = false;
