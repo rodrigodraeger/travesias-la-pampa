@@ -90,8 +90,8 @@ function lineaIdeal(pista) {
 /* Tres autos: la cupé corre más, el compacto dobla y frena mejor, la camioneta se agarra en la tierra */
 const AUTOS = [
   { id: 'cupe', nombre: 'Cupé', pot: 1, dobla: 1, frena: 1, campo: 1, talle: 1, alto: 1, nota: 'La más veloz en las rectas' },
-  { id: 'compacto', nombre: 'Compacto', pot: .9, dobla: 1.15, frena: 1.12, campo: 1, talle: .9, alto: 1, nota: 'Dobla y frena mejor, corre menos' },
-  { id: 'camioneta', nombre: 'Camioneta', pot: .95, dobla: .94, frena: .95, campo: 1.17, talle: 1.07, alto: 1.1, nota: 'Se agarra en la tierra y en la banquina' },
+  { id: 'compacto', nombre: 'Compacto', pot: .9, dobla: 1.15, frena: 1.12, campo: 1, talle: .9, alto: 1, nota: 'Dobla y frena mejor' },
+  { id: 'camioneta', nombre: 'Camioneta', pot: .95, dobla: .94, frena: .95, campo: 1.17, talle: 1.07, alto: 1.1, nota: 'Firme en la tierra' },
 ];
 // Tiempo que tarda un piloto parejo en recorrer el tramo (una vuelta si es cerrado); coincide con el piloto automático con un 2 % de error
 function tiempoRef(pista, ideal) {

@@ -49,14 +49,14 @@ td { border-bottom: 1px solid var(--renglon); }
 #teclas { margin-top: 18px; font-size: 15px; }
 #fuentes { margin-top: auto; padding-top: 14px; font-size: 13px; }
 #fin:focus { outline: 0; }
-#fin { left: 28px; bottom: 28px; width: min(470px, calc(100vw - 56px)); padding: 24px 28px; }
+#fin { left: 28px; bottom: 28px; width: min(470px, calc(100vw - 56px)); padding: 24px 28px 0; }
 #fin { max-height: calc(100vh - 56px); overflow: auto; touch-action: pan-y; }
 #fin h2 { font-size: 38px; font-weight: 900; line-height: 1.05; margin-bottom: 12px; }
 #fin > p { margin: -4px 0 10px; font-size: 16px; }
 #fin th { text-align: left; font-weight: 900; font-size: 15px; padding: 14px 4px 3px; border-bottom: 2px solid var(--tinta); }
 #fin td { font-weight: 400; font-size: 17px; padding: 8px 4px 5px; } #fin td:last-child { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 #fin tr.yo td { font-weight: 900; }
-#fin div { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+#fin div { position: sticky; bottom: 0; display: flex; gap: 10px; margin-top: 8px; padding: 10px 0 24px; flex-wrap: wrap; background: #fff; } /* los botones quedan a la vista aunque la tabla no entre */
 #fin .boton { font-size: 18px; padding: 11px 18px 7px; }
 #dedos { position: fixed; inset: auto 0 0 0; display: none; justify-content: space-between; pointer-events: none; }
 #dedos div { display: flex; gap: 10px; align-items: end; pointer-events: auto; touch-action: none; padding: 80px 18px calc(18px + env(safe-area-inset-bottom)); }
@@ -68,8 +68,8 @@ td { border-bottom: 1px solid var(--renglon); }
 @media (pointer: coarse) { body.jugando #dedos { display: flex; } body.jugando #arriba { display: flex; } #teclas, #modo [data-m=dos], #l-auto2 { display: none; } }
 [hidden] { display: none !important; }
 #error { inset: 28px auto auto 28px; padding: 22px; max-width: 480px; }
-@media (max-height: 860px) { #opciones { margin: 6px 0 8px; gap: 5px 14px; } #opciones label { font-size: 14px; } #opciones select, #opciones input { padding: 3px 4px 0; } #modo button, #locs button { padding: 5px 12px 2px; font-size: 14px; } #lista { margin-top: 6px; } #lista button { padding: 5px 10px 2px; font-size: 14px; } #fin { max-height: calc(100vh - 24px); bottom: 12px; padding: 16px 22px; } #fin h2 { font-size: 30px; } #fin td { padding: 5px 4px 2px; font-size: 16px; } #menu > #teclas { margin-top: 6px; font-size: 14px; } #menu { top: 12px; bottom: 12px; padding: 16px 22px 10px; } h1 { font-size: 36px; } #menu > p { margin: 2px 0 6px; font-size: 15px; } #menu > #fuentes { font-size: 12px; margin: auto 0 0; } #ficha h2 { font-size: 20px; } #salida .boton { font-size: 19px; padding: 9px 20px 6px; } #menu { padding-bottom: 6px; } #ficha, #teclas { margin-top: 6px; } #mapa { height: 112px; } #fuentes { padding-top: 8px; font-size: 12px; } }
-@media (max-width: 620px) { #menu { left: 10px; top: 10px; bottom: 10px; width: calc(100vw - 20px); padding: 18px 14px; } h1 { font-size: 40px; } #lista { grid-template-columns: 1fr; } #opciones label { flex: 1 1 100%; display: flex; flex-direction: column; gap: 2px; } #opciones select, #opciones input { width: 100%; max-width: none; margin-left: 0; } #ficha { grid-template-columns: 1fr 120px; } #mapa { width: 120px; height: 120px; } #fin { left: 10px; bottom: 10px; width: calc(100vw - 20px); } #dedos div { gap: 6px; padding: 80px 10px calc(14px + env(safe-area-inset-bottom)); } #dedos button { width: 66px; height: 76px; padding: 0; font-size: 12px; } }
+@media (max-height: 860px) { #opciones { margin: 6px 0 8px; gap: 5px 14px; } #opciones label { font-size: 14px; } #opciones select, #opciones input { padding: 3px 4px 0; } #modo button, #locs button { padding: 5px 12px 2px; font-size: 14px; } #locs { gap: 6px; } #locs button { padding: 5px 9px 2px; } #lista { margin-top: 6px; } #lista button { padding: 5px 10px 2px; font-size: 14px; } #fin { max-height: calc(100vh - 24px); bottom: 12px; padding: 16px 22px 0; } #fin div { padding-bottom: 16px; } #fin h2 { font-size: 30px; } #fin td { padding: 5px 4px 2px; font-size: 16px; } #menu > #teclas { margin-top: 6px; font-size: 14px; } #menu { top: 12px; bottom: 12px; padding: 16px 22px 10px; } h1 { font-size: 36px; } #menu > p { margin: 2px 0 6px; font-size: 15px; max-width: none; } #menu > #fuentes { font-size: 12px; margin: auto 0 0; } #ficha h2 { font-size: 20px; } #salida .boton { font-size: 19px; padding: 9px 20px 6px; } #menu { padding-bottom: 6px; } #ficha, #teclas { margin-top: 6px; } #mapa { height: 112px; } #fuentes { padding-top: 8px; font-size: 12px; } }
+@media (max-width: 620px) { #menu { left: 10px; top: 10px; bottom: 10px; width: calc(100vw - 20px); padding: 18px 14px; } h1 { font-size: 40px; } #lista { grid-template-columns: 1fr; } #opciones label { flex: 1 1 100%; display: flex; flex-direction: column; gap: 2px; } #opciones select, #opciones input { width: 100%; max-width: none; margin-left: 0; } #ficha { grid-template-columns: 1fr 120px; } #mapa { width: 120px; height: 120px; } #fin { left: 10px; bottom: 10px; width: calc(100vw - 20px); } #salida { bottom: -18px; } #dedos div { gap: 6px; padding: 80px 10px calc(14px + env(safe-area-inset-bottom)); } #dedos button { width: 66px; height: 76px; padding: 0; font-size: 12px; } }
 </style>
 </head>
 <body>
@@ -81,7 +81,7 @@ td { border-bottom: 1px solid var(--renglon); }
   <div id="modo" role="group" aria-label="Quiénes juegan"><button data-m="uno">Una persona</button><button data-m="dos">Dos a la vez, en el mismo teclado</button><button data-m="turnos">Torneo por turnos</button></div>
   <div id="opciones">
     <label id="l-nombres">Tu nombre <input id="nombres" maxlength="130" autocomplete="off" spellcheck="false" placeholder="Ana, Beto, Caro"></label>
-    <label>Auto <select id="auto"></select></label><label id="l-auto2">Auto del jugador 2 <select id="auto2"></select></label>
+    <label>Auto <select id="auto"></select></label><label id="l-auto2">Auto del equipo 2 <select id="auto2"></select></label>
     <label>Dificultad <select id="nivel"></select></label><label>Festividad <select id="fiesta"></select></label><label>Se corre <select id="serie"></select></label>
   </div>
   <div id="locs" role="group" aria-label="Localidad"></div>
