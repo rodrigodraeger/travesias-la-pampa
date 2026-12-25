@@ -12,7 +12,7 @@ Los recorridos por las calles son de una vuelta larga. El de Santa Rosa sale del
 
 ## Modos
 
-Una persona corre contra tres rivales (El Ñandú, El Puma y La Liebre) o, en la tierra, contra el reloj. Cada tramo tiene tiempos de medalla de oro, plata y bronce, guarda la mejor marca y la muestra en carrera como un auto gris con una M.
+Una persona corre contra tres rivales (El Ñandú, El Puma y La Liebre) o, en la tierra, contra el reloj. Cada tramo tiene tiempos de medalla de oro, plata y bronce, guarda la mejor marca y muestra la diferencia mientras se corre. En la tierra, además, un auto gris con una M repite esa marca al lado.
 
 Dos personas corren a la vez con la pantalla partida. El torneo por turnos admite hasta ocho nombres: cada cual corre el mismo tramo y gana la menor suma de tiempos. En cada tramo cambia quién larga primero, y el auto gris repite el mejor tiempo que se hizo ahí durante el torneo.
 
